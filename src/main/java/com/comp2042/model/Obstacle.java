@@ -5,8 +5,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
+/**
+ * Domain model managing static level barrier layouts and dynamically spawned obstacle blocks on the game grid.
+ */
 public class Obstacle {
+    /** Maximum number of obstacle cells permitted on the board before dynamic spawning stops. */
     public static final int MAX_OBSTACLES = 50;
+    /** Minimum Chebyshev distance (in tiles, with wrap-around) kept clear around the snake's head when spawning dynamic obstacles. */
     public static final int HEAD_SAFETY_BUFFER = 2;
     private static final int MAX_SPAWN_ATTEMPT_MULTIPLIER = 4;
 
@@ -14,6 +19,12 @@ public class Obstacle {
     private final int x;
     private final int y;
 
+    /**
+     * Constructs an {@code Obstacle} manager for a board of dimensions {@code x} by {@code y}.
+     *
+     * @param x the board width in grid cells
+     * @param y the board height in grid cells
+     */
     public Obstacle(int x, int y) {
         this.x = x;
         this.y = y;
@@ -73,16 +84,29 @@ public class Obstacle {
         return dx <= HEAD_SAFETY_BUFFER && dy <= HEAD_SAFETY_BUFFER;
     }
 
+    /**
+     * Returns an unmodifiable view of all obstacle cells currently active on the board.
+     *
+     * @return unmodifiable list of obstacle {@link Cell} coordinates
+     */
     public List<Cell> getObstacles() {
         return Collections.unmodifiableList(obstacles);
     }
 
+    /**
+     * Adds a single obstacle cell to the board if it is non-null and not already present.
+     *
+     * @param cell the {@link Cell} coordinate where the obstacle should be placed
+     */
     public void addObstacle(Cell cell) {
         if (cell != null && !obstacles.contains(cell)) {
             obstacles.add(cell);
         }
     }
 
+    /**
+     * Removes all obstacle cells from the board.
+     */
     public void reset() {
         obstacles.clear();
     }

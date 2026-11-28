@@ -38,6 +38,11 @@ public class PauseMenuView {
         setupOverlay(onGridToggled);
     }
 
+    /**
+     * Builds and styles the pause menu cards, buttons, and internal sub-menu navigation handlers.
+     *
+     * @param onGridToggled callback invoked whenever the player toggles the checkerboard grid
+     */
     private void setupOverlay(Runnable onGridToggled) {
         String css = "resources/views/styling.css";
         if (!overlay.getStylesheets().contains(css)) {
@@ -209,12 +214,25 @@ public class PauseMenuView {
         container.getChildren().setAll(controlsSection, coinsSection);
     }
 
+    /**
+     * Creates a horizontal help row pairing a 16x16 coin sprite icon with its explanatory label.
+     *
+     * @param imagePath classpath resource path to the coin sprite image
+     * @param description explanatory text describing the coin's points and effect
+     * @return a configured {@link HBox} containing the icon and label
+     */
     private static HBox createCoinHelpRow(String imagePath, String description) {
         HBox row = new HBox(8, createCoinIcon(imagePath), createHelpLabel(description));
         row.setAlignment(Pos.CENTER_LEFT);
         return row;
     }
 
+    /**
+     * Creates a 16x16 pixel-art {@link ImageView} icon for a coin sprite in the help overlay.
+     *
+     * @param imagePath classpath resource path to the coin sprite image
+     * @return a sized {@link ImageView} displaying the coin sprite
+     */
     private static ImageView createCoinIcon(String imagePath) {
         ImageView icon = new ImageView(new Image(imagePath));
         icon.setFitWidth(16);
@@ -224,6 +242,12 @@ public class PauseMenuView {
         return icon;
     }
 
+    /**
+     * Creates a styled pixel-art {@link Label} with word wrapping for the How to Play help sections.
+     *
+     * @param text the text content of the help label
+     * @return a styled {@link Label} instance
+     */
     private static Label createHelpLabel(String text) {
         Label lbl = new Label(text);
         lbl.setWrapText(true);
@@ -231,14 +255,29 @@ public class PauseMenuView {
         return lbl;
     }
 
+    /**
+     * Returns the root {@link StackPane} overlay node containing the pause menu and sub-panels.
+     *
+     * @return the pause overlay {@link StackPane}
+     */
     public StackPane getOverlay() {
         return overlay;
     }
 
+    /**
+     * Checks whether the pause menu overlay is currently visible.
+     *
+     * @return {@code true} if the overlay is visible, {@code false} otherwise
+     */
     public boolean isVisible() {
         return overlay.isVisible();
     }
 
+    /**
+     * Shows or hides the pause menu overlay, resetting sub-panels back to the main pause card when shown.
+     *
+     * @param show {@code true} to display the pause overlay, {@code false} to hide it and all sub-panels
+     */
     public void show(boolean show) {
         overlay.setVisible(show);
         if (show) {
@@ -256,27 +295,55 @@ public class PauseMenuView {
         }
     }
 
+    /**
+     * Checks whether the How to Play help sub-panel is currently visible inside the pause overlay.
+     *
+     * @return {@code true} if the help sub-panel is visible, {@code false} otherwise
+     */
     public boolean isHelpVisible() {
         return pauseHelpBox.isVisible();
     }
 
+    /**
+     * Updates the grid toggle button text in the pause settings sub-panel to match {@link GameSettings#isGridEnabled()}.
+     */
     public void updateGridButtonText() {
         boolean enabled = GameSettings.getInstance().isGridEnabled();
         gridToggleButton.setText(enabled ? "Grid: ON" : "Grid: OFF");
     }
 
+    /**
+     * Returns the Resume button that unpauses the game.
+     *
+     * @return the resume {@link Button}
+     */
     public Button getResumeButton() {
         return resumeButton;
     }
 
+    /**
+     * Returns the Main Menu button that exits the current game session back to the main menu.
+     *
+     * @return the return-to-main-menu {@link Button}
+     */
     public Button getReturnMenuButton() {
         return returnMenuButton;
     }
 
+    /**
+     * Returns the top-right '?' button that opens the How to Play help sub-panel.
+     *
+     * @return the pause help {@link Button}
+     */
     public Button getPauseHelpButton() {
         return pauseHelpButton;
     }
 
+    /**
+     * Returns the Back button inside the How to Play help sub-panel.
+     *
+     * @return the help sub-panel back {@link Button}
+     */
     public Button getHelpBackButton() {
         return helpBackButton;
     }

@@ -10,6 +10,10 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 
+/**
+ * Manages the primary main menu {@link Stage} and the secondary gameplay {@link Stage},
+ * including FXML loading, window icon configuration, and fullscreen keybinding setup.
+ */
 public class ViewManager {
 
     private Stage primaryStage = new Stage();
@@ -19,9 +23,15 @@ public class ViewManager {
 
     private Image snakeLogo = new Image("resources/views/res/SnakeLogoWhite.png");
 
+    /**
+     * Constructs a new {@code ViewManager} with an initialized primary stage and application logo icon.
+     */
     public ViewManager() {
     }
 
+    /**
+     * Loads {@code MainMenu.fxml}, configures the primary main menu stage, and displays it on screen.
+     */
     public void initializeMainMenu() {
         try {
             FXMLLoader loader = new FXMLLoader();
@@ -40,10 +50,19 @@ public class ViewManager {
         primaryStage.show();
     }
 
+    /**
+     * Returns the primary {@link Stage} hosting the main menu scene.
+     *
+     * @return the primary main menu {@link Stage}
+     */
     public Stage getPrimaryStage() {
         return primaryStage;
     }
 
+    /**
+     * Creates and configures a new secondary {@link Stage} for an active gameplay session,
+     * disabling JavaFX's default ESC fullscreen exit key combination so ESC can toggle the pause menu.
+     */
     public void initGameStage() {
         gameStage = new Stage();
         gameStage.setTitle("Snake Game");
@@ -53,6 +72,11 @@ public class ViewManager {
         gameStage.setFullScreenExitHint("");
     }
 
+    /**
+     * Returns the secondary {@link Stage} hosting the active gameplay scene.
+     *
+     * @return the gameplay {@link Stage}
+     */
     public Stage getGameStage() {
         return gameStage;
     }

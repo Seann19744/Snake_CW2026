@@ -4,6 +4,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Domain model representing the player-controlled snake on the 2D grid.
+ * Encapsulates head and body segment coordinates ({@link Cell}), per-segment movement directions
+ * ({@link Direction}), border collision/wrapping rules, obstacle and self-collision detection,
+ * and body growth upon eating coins.
+ */
 public class Snake {
     private boolean dead = false;
     private Cell head;
@@ -17,10 +23,27 @@ public class Snake {
     private Direction direction = Direction.LEFT;
     private int growthRate = 1;
 
+    /**
+     * Constructs a {@code Snake} centered on an {@code x}-by-{@code y} grid with a default growth rate of 1 segment per coin.
+     *
+     * @param x the grid width in cells
+     * @param y the grid height in cells
+     * @param noBorder {@code true} if the snake wraps around screen borders by default, {@code false} if borders are fatal
+     * @param obstacle the obstacle manager used for collision checks
+     */
     public Snake(int x, int y, boolean noBorder, Obstacle obstacle) {
         this(x, y, noBorder, obstacle, 1);
     }
 
+    /**
+     * Constructs a {@code Snake} centered on an {@code x}-by-{@code y} grid with an explicit body growth rate.
+     *
+     * @param x the grid width in cells
+     * @param y the grid height in cells
+     * @param noBorder {@code true} if the snake wraps around screen borders by default, {@code false} if borders are fatal
+     * @param obstacle the obstacle manager used for collision checks
+     * @param growthRate the number of body segments added each time a coin is consumed
+     */
     public Snake(int x, int y, boolean noBorder, Obstacle obstacle, int growthRate) {
         this.obstacle = obstacle;
         this.noBorder = noBorder;
@@ -32,6 +55,12 @@ public class Snake {
         this.gy = y;
     }
 
+    /**
+     * Moves the snake's head one grid cell in the specified {@link Direction}, appends the previous head
+     * position to the body, applies border wrapping or wall death, and checks for obstacle and self collisions.
+     *
+     * @param dir the {@link Direction} in which to move (ignored if {@code null})
+     */
     public void move(Direction dir) {
         if (dir == null) {
             return;
@@ -64,6 +93,13 @@ public class Snake {
         }
     }
 
+    /**
+     * Returns the recorded movement {@link Direction} for the body segment at {@code index}
+     * (clamped to valid bounds if out of range).
+     *
+     * @param index the body segment index (where {@code 0} is the tail)
+     * @return the {@link Direction} associated with that segment
+     */
     public Direction getSegmentDirection(int index) {
         if (bodyDirs.isEmpty()) {
             return direction;
@@ -77,10 +113,21 @@ public class Snake {
         return bodyDirs.get(index);
     }
 
+    /**
+     * Returns the sprite rotation angle in degrees for the tail segment ({@code index == 0}).
+     *
+     * @return tail rotation angle in degrees
+     */
     public int getTailDir() {
         return getSegmentDirection(0).getAngle();
     }
 
+    /**
+     * Returns the straight body sprite rotation angle in degrees for the segment at {@code bodyCount}.
+     *
+     * @param bodyCount the body segment index
+     * @return straight body sprite rotation angle ({@code 0} or {@code 270})
+     */
     public int getBodyDir(int bodyCount) {
         if (bodyCount < 0 || bodyCount >= bodyDirs.size()) {
             return 0;
@@ -135,38 +182,83 @@ public class Snake {
         direction = Direction.LEFT;
     }
 
+    /**
+     * Returns the number of body segments added each time the snake consumes a coin.
+     *
+     * @return current growth rate in segments
+     */
     public int getGrowthRate() {
         return growthRate;
     }
 
+    /**
+     * Sets the number of body segments added each time the snake consumes a coin.
+     *
+     * @param growthRate new growth rate in segments
+     */
     public void setGrowthRate(int growthRate) {
         this.growthRate = growthRate;
     }
 
+    /**
+     * Checks whether the snake's head has stepped outside the grid boundaries {@code [0, gx) x [0, gy)}.
+     *
+     * @return {@code true} if the head is outside the grid bounds, {@code false} otherwise
+     */
     private boolean borderControl() {
         return head.x() < 0 || head.y() < 0 || head.x() >= gx || head.y() >= gy;
     }
 
+    /**
+     * Checks whether the snake's head currently overlaps any cell in its body list.
+     *
+     * @return {@code true} if the head position is contained in {@code body}, {@code false} otherwise
+     */
     public boolean hitSelf() {
         return body.contains(head);
     }
 
+    /**
+     * Returns an unmodifiable view of the snake's body segment cells (ordered from tail at index 0 toward the head).
+     *
+     * @return unmodifiable list of body {@link Cell} coordinates
+     */
     public List<Cell> getBody() {
         return Collections.unmodifiableList(body);
     }
 
+    /**
+     * Returns the current grid cell occupied by the snake's head.
+     *
+     * @return the head {@link Cell} coordinate
+     */
     public Cell getHead() {
         return head;
     }
 
+    /**
+     * Returns whether the snake has died from a wall, obstacle, or self-collision.
+     *
+     * @return {@code true} if the snake is dead, {@code false} otherwise
+     */
     public boolean isDead() {
         return dead;
     }
 
+    /**
+     * Enables or disables temporary border wrap-around (triggered by consuming a {@link BlueCoin}).
+     *
+     * @param ign {@code true} to allow passing through walls, {@code false} to revert to mode default
+     */
     public void ignoreBorders(boolean ign) {
         ignoreBorders = ign;
     }
 
+    /**
+     * Returns the sprite rotation angle in degrees for the snake's head based on its current movement direction.
+     *
+     * @return head rotation angle in degrees
+     */
     public int getSnakeDir() {
         return direction.getAngle();
     }

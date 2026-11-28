@@ -14,6 +14,11 @@ import javafx.util.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
+/**
+ * Primary gameplay controller coordinating the MVC interaction between the domain models
+ * ({@link Snake}, {@link Coin}, {@link Obstacle}, {@link Game}), the view layer ({@link GameView}),
+ * the JavaFX {@link Timeline} game loop, keyboard input buffering, and audio playback ({@link SoundManager}).
+ */
 public class GameController {
     private static final int MAX_INPUT_QUEUE_SIZE = 2;
 
@@ -32,14 +37,47 @@ public class GameController {
     private GameState gameState = GameState.READY;
     private GameState prePauseState = GameState.READY;
 
+    /**
+     * Constructs a {@code GameController} using a default {@link CoinGenerator} and {@link SoundManager}.
+     *
+     * @param snake the player's snake model
+     * @param coin the initial coin on the board
+     * @param game the game state and progression model
+     * @param gameView the view responsible for rendering the board and overlays
+     * @param obstacle the obstacle manager for the board
+     * @param stage the JavaFX stage hosting the game scene
+     */
     public GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage) {
         this(snake, coin, game, gameView, obstacle, stage, new CoinGenerator(), new SoundManager());
     }
 
+    /**
+     * Constructs a {@code GameController} with an injected {@link CoinGenerator} and default {@link SoundManager}.
+     *
+     * @param snake the player's snake model
+     * @param coin the initial coin on the board
+     * @param game the game state and progression model
+     * @param gameView the view responsible for rendering the board and overlays
+     * @param obstacle the obstacle manager for the board
+     * @param stage the JavaFX stage hosting the game scene
+     * @param coinGenerator the factory used to spawn new coins
+     */
     public GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage, CoinGenerator coinGenerator) {
         this(snake, coin, game, gameView, obstacle, stage, coinGenerator, new SoundManager());
     }
 
+    /**
+     * Constructs a {@code GameController} with explicit dependencies for coin generation and audio playback.
+     *
+     * @param snake the player's snake model
+     * @param coin the initial coin on the board
+     * @param game the game state and progression model
+     * @param gameView the view responsible for rendering the board and overlays
+     * @param obstacle the obstacle manager for the board
+     * @param stage the JavaFX stage hosting the game scene
+     * @param coinGenerator the factory used to spawn new coins
+     * @param soundManager the audio manager used to play sound effects
+     */
     public GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage,
                           CoinGenerator coinGenerator, SoundManager soundManager) {
         this.snake = snake;
@@ -74,6 +112,10 @@ public class GameController {
 
     private final Timeline animation = new Timeline(new KeyFrame(Duration.seconds(1), event -> onTick()));
 
+    /**
+     * Advances the game simulation by one tick: processes any buffered turn from the FIFO input queue,
+     * moves the snake, resolves coin consumption and level progression, and updates the view.
+     */
     void onTick() {
         if (snake.isDead()) {
             gameState = GameState.DEAD;
@@ -136,9 +178,10 @@ public class GameController {
     }
 
     /**
-     * Runs everytime a key is pressed while game window is focused.
-     * connected in MainMenuController.java ( gameScene.setOnKeyPressed(controller::handle); )
-     * @param event which key was pressed.
+     * Handles keyboard input events while the game window is focused, including pause menu toggling (ESC),
+     * fullscreen toggling (F11), grid toggling (G), arrow-key steering with input queuing, and game reset (TAB).
+     *
+     * @param event the {@link KeyEvent} triggered by the player
      */
     public void handle(KeyEvent event) {
         KeyCode code = event.getCode();
@@ -200,28 +243,56 @@ public class GameController {
         }
     }
 
+    /**
+     * Returns the snake's active movement direction for the current tick.
+     *
+     * @return the current {@link Direction}
+     */
     public Direction getCurrentDirection() {
         return currentDirection;
     }
 
+    /**
+     * Sets the snake's active movement direction if non-null.
+     *
+     * @param direction the new {@link Direction} to assign
+     */
     public void setCurrentDirection(Direction direction) {
         if (direction != null) {
             this.currentDirection = direction;
         }
     }
 
+    /**
+     * Checks whether the game is currently in the active {@link GameState#RUNNING} state.
+     *
+     * @return {@code true} if the game state is {@link GameState#RUNNING}, {@code false} otherwise
+     */
     public boolean isGameStarted() {
         return gameState == GameState.RUNNING;
     }
 
+    /**
+     * Returns the current lifecycle state of the game session.
+     *
+     * @return the current {@link GameState}
+     */
     public GameState getGameState() {
         return gameState;
     }
 
+    /**
+     * Checks whether the in-game pause menu overlay is currently visible.
+     *
+     * @return {@code true} if the pause menu overlay is visible, {@code false} otherwise
+     */
     public boolean isPauseMenuVisible() {
         return gameView.isPauseMenuVisible();
     }
 
+    /**
+     * Toggles the visibility of the in-game pause menu overlay.
+     */
     public void togglePauseMenu() {
         if (gameView.isPauseMenuVisible()) {
             hidePauseMenu();
@@ -230,6 +301,9 @@ public class GameController {
         }
     }
 
+    /**
+     * Pauses the game loop, saves the pre-pause {@link GameState}, and displays the pause menu overlay.
+     */
     public void showPauseMenu() {
         if (gameState != GameState.PAUSED) {
             prePauseState = gameState;
@@ -239,14 +313,26 @@ public class GameController {
         gameView.showPauseMenu(true);
     }
 
+    /**
+     * Checks whether the JavaFX {@link Timeline} game loop animation is currently running.
+     *
+     * @return {@code true} if the timeline status is {@link Animation.Status#RUNNING}, {@code false} otherwise
+     */
     public boolean isAnimationRunning() {
         return animation.getStatus() == Animation.Status.RUNNING;
     }
 
+    /**
+     * Stops the JavaFX {@link Timeline} game loop animation.
+     */
     public void stopAnimation() {
         animation.stop();
     }
 
+    /**
+     * Hides the pause menu overlay, restores the pre-pause {@link GameState},
+     * and resumes the game loop animation if the restored state is {@link GameState#RUNNING}.
+     */
     public void hidePauseMenu() {
         gameView.showPauseMenu(false);
         if (gameState == GameState.PAUSED) {
@@ -257,6 +343,9 @@ public class GameController {
         }
     }
 
+    /**
+     * Stops the game loop, closes the active game stage, and returns the user to the primary main menu stage.
+     */
     public void returnToMainMenu() {
         animation.stop();
         if (stage != null) {
@@ -267,6 +356,12 @@ public class GameController {
         }
     }
 
+    /**
+     * Rescales and redraws the game board when the game window is resized.
+     *
+     * @param width the new scene width in pixels
+     * @param height the new scene height in pixels
+     */
     public void handleResize(double width, double height) {
         gameView.fitToWindow(width, height, obstacle, snake, coin);
     }
@@ -281,6 +376,12 @@ public class GameController {
         return isValidTurnFrom(currentDirection, toDirection(key));
     }
 
+    /**
+     * Maps an arrow-key {@link KeyCode} to its corresponding {@link Direction}.
+     *
+     * @param code the keyboard key code to convert
+     * @return the corresponding {@link Direction}, or {@code null} if {@code code} is not an arrow key
+     */
     static Direction toDirection(KeyCode code) {
         if (code == null) {
             return null;
@@ -306,10 +407,19 @@ public class GameController {
         return candidateDir != null && !candidateDir.isOpposite(currentDir);
     }
 
+    /**
+     * Returns the number of directional turns currently buffered in the input queue.
+     *
+     * @return the number of queued direction inputs
+     */
     public int getQueuedInputCount() {
         return inputQueue.size();
     }
 
+    /**
+     * Resets the game session back to Level 1, clearing scores, obstacles, input buffers,
+     * and respawning the snake and initial coin in the {@link GameState#READY} state.
+     */
     private void reset() {
         animation.jumpTo(Duration.ZERO);
         animation.stop();
@@ -333,6 +443,13 @@ public class GameController {
         gameView.drawGrid(coin, snake, obstacle);
     }
 
+    /**
+     * Transitions the board to the specified level, loading its obstacle layout,
+     * recentering the snake while preserving its length, spawning a new coin,
+     * and pausing movement in {@link GameState#LEVEL_CLEARED} until the next arrow-key press.
+     *
+     * @param level the level number to load
+     */
     void loadLevel(int level) {
         animation.stop();
         gameState = GameState.LEVEL_CLEARED;
@@ -348,10 +465,16 @@ public class GameController {
         gameView.drawGrid(coin, snake, obstacle);
     }
 
+    /**
+     * Applies the consumed coin's polymorphic points and power-up effect to the game state.
+     */
     private void powerCoin() {
         coin.applyEffect(game, snake, obstacle, animation::setRate);
     }
 
+    /**
+     * Spawns a new coin on an unoccupied tile using the {@link CoinGenerator}.
+     */
     private void newCoin() {
         coin = coinGenerator.generateCoin(game.getWidth(), game.getHeight(), snake, obstacle, game.isPowerUp());
     }
