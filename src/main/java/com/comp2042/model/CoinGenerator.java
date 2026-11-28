@@ -9,10 +9,15 @@ import java.util.Random;
  */
 public class CoinGenerator {
 
+    /** Exclusive upper bound for the random roll used when selecting a power-up coin variant. */
     public static final int POWER_UP_ROLL_BOUND = 12;
+    /** Roll outcome that spawns a {@link GoldCoin}. */
     public static final int GOLD_COIN_ROLL = 1;
+    /** Roll outcome that spawns a {@link RainbowCoin}. */
     public static final int RAINBOW_COIN_ROLL = 2;
+    /** Roll outcome that spawns a {@link BlueCoin}. */
     public static final int BLUE_COIN_ROLL = 3;
+    /** Roll outcome that spawns a {@link SilverCoin} when no obstacles are currently on the board. */
     public static final int SILVER_COIN_ROLL = 4;
 
     private final Random random;

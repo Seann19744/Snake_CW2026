@@ -22,11 +22,22 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.fxml.FXML;
 
+/**
+ * JavaFX FXML controller for {@code MainMenu.fxml}.
+ * Manages the retro pixel-art main menu background, game mode selection overlay,
+ * settings overlay, How to Play help overlay, persistent high-score label, and game session launch.
+ */
 public class MainMenuController {
 
     private static final int X_VALUE = 20;
     private static final int Y_VALUE = 20;
     private static final boolean POWER_UP = true;
+
+    /**
+     * Constructs a new {@code MainMenuController} instance (invoked by {@code FXMLLoader} or tests).
+     */
+    public MainMenuController() {
+    }
 
     @FXML
     private Canvas menuBgCanvas;
@@ -89,6 +100,9 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Refreshes the main menu best-score label with the current persisted high score from {@link GameSettings}.
+     */
     public void updateHighScoreLabel() {
         if (lbl_highScore != null) {
             lbl_highScore.setText("BEST SCORE: " + GameSettings.getInstance().getHighScore());
@@ -163,6 +177,9 @@ public class MainMenuController {
         gc.fillRect(width - 14, height - 14, 8, 8);
     }
 
+    /**
+     * Shows the game mode selection overlay when the player clicks Start.
+     */
     @FXML
     public void handleStart() {
         if (difficultyOverlay != null) {
@@ -170,6 +187,9 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Hides the game mode selection overlay when the player clicks Cancel/Back.
+     */
     @FXML
     public void handleCloseDifficulty() {
         if (difficultyOverlay != null) {
@@ -177,21 +197,33 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Launches a new game session in {@link GameMode#QUICK}.
+     */
     @FXML
     public void handleQuickMode() {
         startGame(GameMode.QUICK);
     }
 
+    /**
+     * Launches a new game session in {@link GameMode#CLASSIC}.
+     */
     @FXML
     public void handleClassicMode() {
         startGame(GameMode.CLASSIC);
     }
 
+    /**
+     * Launches a new game session in {@link GameMode#HARDCORE}.
+     */
     @FXML
     public void handleHardcoreMode() {
         startGame(GameMode.HARDCORE);
     }
 
+    /**
+     * Synchronizes the grid toggle button label and opens the main menu settings overlay.
+     */
     @FXML
     public void handleOpenSettings() {
         updateGridButton();
@@ -200,6 +232,9 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Hides the main menu settings overlay.
+     */
     @FXML
     public void handleCloseSettings() {
         if (settingsOverlay != null) {
@@ -207,6 +242,9 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Displays the How to Play help overlay on the main menu.
+     */
     @FXML
     public void handleOpenHelp() {
         if (helpOverlay != null) {
@@ -214,6 +252,9 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Hides the How to Play help overlay on the main menu.
+     */
     @FXML
     public void handleCloseHelp() {
         if (helpOverlay != null) {
@@ -221,6 +262,9 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Closes the primary stage and exits the JavaFX application.
+     */
     @FXML
     public void handleQuit() {
         if (viewManager != null && viewManager.getPrimaryStage() != null) {
@@ -229,12 +273,18 @@ public class MainMenuController {
         Platform.exit();
     }
 
+    /**
+     * Toggles the checkerboard grid setting in {@link GameSettings} and updates the settings button text.
+     */
     @FXML
     public void handleToggleGrid() {
         GameSettings.getInstance().toggleGrid();
         updateGridButton();
     }
 
+    /**
+     * Updates the main menu grid toggle button text to reflect whether the grid is enabled.
+     */
     private void updateGridButton() {
         if (btn_gridToggle != null) {
             boolean enabled = GameSettings.getInstance().isGridEnabled();
@@ -246,6 +296,12 @@ public class MainMenuController {
 
     private ViewManager viewManager = Main.getViewManager();
 
+    /**
+     * Initializes the game stage, wires the MVC components for the chosen {@link GameMode},
+     * hides the main menu stage, and displays the maximized game window.
+     *
+     * @param gameMode the selected {@link GameMode} to start
+     */
     public void startGame(GameMode gameMode) {
         if (difficultyOverlay != null) {
             difficultyOverlay.setVisible(false);
@@ -260,6 +316,13 @@ public class MainMenuController {
         gameStage.show();
     }
 
+    /**
+     * Instantiates the domain models ({@link Game}, {@link Obstacle}, {@link Snake}, {@link Coin}),
+     * view ({@link GameView}), and controller ({@link GameController}), and assembles the JavaFX game scene.
+     *
+     * @param gameStage the stage that will host the game scene
+     * @param gameMode the selected {@link GameMode} governing speed, borders, and coin quotas
+     */
     private void launchSnake(Stage gameStage, GameMode gameMode) {
         Game game = new Game(X_VALUE, Y_VALUE, POWER_UP, gameMode);
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());
@@ -299,6 +362,11 @@ public class MainMenuController {
         );
     }
 
+    /**
+     * Returns the {@link ViewManager} associated with this main menu controller.
+     *
+     * @return the active {@link ViewManager}
+     */
     public ViewManager getViewManager() {
         return viewManager;
     }

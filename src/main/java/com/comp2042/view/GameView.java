@@ -18,6 +18,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * View component responsible for rendering the playable Snake arena on a JavaFX {@link Canvas},
+ * managing HUD status labels (score, level progress, game over, victory), delegating pause overlay
+ * interactions to {@link PauseMenuView}, and dynamically scaling the board on window resize or fullscreen toggle.
+ */
 public class GameView {
 
     private static final Color ARENA_COLOR = Color.web("#feffe4");
@@ -65,12 +70,25 @@ public class GameView {
     private double initY;
     private double fullScale = 1;
 
+    /**
+     * Constructs a {@code GameView} bound to the specified {@link Game} model and initializes its {@link PauseMenuView}.
+     *
+     * @param game the domain model providing grid dimensions, level progress, and score data
+     */
     public GameView(Game game) {
         this.game = game;
         this.pauseMenuView = new PauseMenuView(this::redrawGrid);
         this.pauseOverlay = pauseMenuView.getOverlay();
     }
 
+    /**
+     * Initializes the arena {@link Canvas}, HUD overlay labels, and initial board rendering for a new game scene.
+     *
+     * @param scene the JavaFX {@link Scene} hosting the game view (may be {@code null} in headless unit tests)
+     * @param snake the active {@link Snake} to render
+     * @param coin the active {@link Coin} to render
+     * @param obstacle the active {@link Obstacle} layout to render
+     */
     public void makeScene(Scene scene, Snake snake, Coin coin, Obstacle obstacle) {
         initX = game.getWidth() * game.getMultiplier();
         initY = game.getHeight() * game.getMultiplier();
@@ -102,6 +120,16 @@ public class GameView {
         }
     }
 
+    /**
+     * Computes the uniform scale factor that fits the arena canvas within the given window dimensions,
+     * resizes the canvas and HUD label fonts accordingly, and redraws the board.
+     *
+     * @param windowWidth available window width in pixels
+     * @param windowHeight available window height in pixels
+     * @param obstacle the active {@link Obstacle} layout to render
+     * @param snake the active {@link Snake} to render
+     * @param coin the active {@link Coin} to render
+     */
     public void fitToWindow(double windowWidth, double windowHeight, Obstacle obstacle, Snake snake, Coin coin) {
         if (windowWidth <= 0 || windowHeight <= 0) return;
 
@@ -130,6 +158,15 @@ public class GameView {
         }
     }
 
+    /**
+     * Applies or exits fullscreen mode on the target stage and rescales the board to match the screen bounds.
+     *
+     * @param fullScreen {@code true} to enter fullscreen mode, {@code false} for windowed bounds
+     * @param primaryStage the {@link Stage} whose fullscreen state is updated
+     * @param obstacle the active {@link Obstacle} layout to render
+     * @param snake the active {@link Snake} to render
+     * @param coin the active {@link Coin} to render
+     */
     public void scaleToFullscreen(boolean fullScreen, Stage primaryStage, Obstacle obstacle, Snake snake, Coin coin) {
         if (primaryStage != null) {
             primaryStage.setFullScreen(fullScreen);
@@ -147,6 +184,14 @@ public class GameView {
         fitToWindow(width, height, obstacle, snake, coin);
     }
 
+    /**
+     * Toggles the fullscreen state of the specified stage and rescales the game canvas to fit.
+     *
+     * @param stage the {@link Stage} to toggle between fullscreen and windowed mode
+     * @param obstacle the active {@link Obstacle} layout to render
+     * @param snake the active {@link Snake} to render
+     * @param coin the active {@link Coin} to render
+     */
     public void toggleFullScreen(Stage stage, Obstacle obstacle, Snake snake, Coin coin) {
         if (stage != null) {
             boolean nextState = !stage.isFullScreen();
@@ -155,72 +200,157 @@ public class GameView {
         }
     }
 
+    /**
+     * Checks whether the in-game pause menu overlay is currently visible.
+     *
+     * @return {@code true} if the pause menu overlay is visible, {@code false} otherwise
+     */
     public boolean isPauseMenuVisible() {
         return pauseMenuView.isVisible();
     }
 
+    /**
+     * Shows or hides the in-game pause menu overlay.
+     *
+     * @param show {@code true} to show the pause overlay, {@code false} to hide it
+     */
     public void showPauseMenu(boolean show) {
         pauseMenuView.show(show);
     }
 
+    /**
+     * Checks whether the How to Play help sub-panel inside the pause menu is currently visible.
+     *
+     * @return {@code true} if the pause help sub-panel is visible, {@code false} otherwise
+     */
     public boolean isPauseHelpVisible() {
         return pauseMenuView.isHelpVisible();
     }
 
+    /**
+     * Returns the '?' help button in the pause menu overlay.
+     *
+     * @return the pause menu help {@link Button}
+     */
     public Button getPauseHelpButton() {
         return pauseMenuView.getPauseHelpButton();
     }
 
+    /**
+     * Returns the Back button inside the pause menu's How to Play sub-panel.
+     *
+     * @return the help sub-panel back {@link Button}
+     */
     public Button getHelpBackButton() {
         return pauseMenuView.getHelpBackButton();
     }
 
+    /**
+     * Refreshes the grid toggle button label inside the pause menu settings sub-panel.
+     */
     public void updateGridButtonText() {
         pauseMenuView.updateGridButtonText();
     }
 
+    /**
+     * Redraws the arena canvas using the most recently rendered coin, snake, and obstacle references.
+     */
     public void redrawGrid() {
         if (gc != null && currentCoin != null && currentSnake != null) {
             drawGrid(currentCoin, currentSnake, currentObstacle);
         }
     }
 
+    /**
+     * Returns the JavaFX {@link Canvas} on which the game arena is rendered.
+     *
+     * @return the arena grid {@link Canvas}
+     */
     public Canvas getGridCanvas() {
         return gridCanvas;
     }
 
+    /**
+     * Returns the 2D {@link GraphicsContext} associated with the arena canvas.
+     *
+     * @return the canvas {@link GraphicsContext}
+     */
     public GraphicsContext getGc() {
         return gc;
     }
 
+    /**
+     * Returns the "GAME OVER" overlay label.
+     *
+     * @return the game-over {@link Label}
+     */
     public Label getGameOverLabel() {
         return gameOverLabel;
     }
 
+    /**
+     * Returns the "YOU WON!" victory overlay label.
+     *
+     * @return the game-won {@link Label}
+     */
     public Label getGameWonLabel() {
         return gameWonLabel;
     }
 
+    /**
+     * Returns the HUD score and level status label displayed below the arena.
+     *
+     * @return the score {@link Label}
+     */
     public Label getScoreLabel() {
         return scoreLabel;
     }
 
+    /**
+     * Returns the root {@link StackPane} of the in-game pause menu overlay.
+     *
+     * @return the pause overlay {@link StackPane}
+     */
     public StackPane getPauseOverlay() {
         return pauseOverlay;
     }
 
+    /**
+     * Returns the Resume button inside the pause menu overlay.
+     *
+     * @return the resume {@link Button}
+     */
     public Button getResumeButton() {
         return pauseMenuView.getResumeButton();
     }
 
+    /**
+     * Returns the Main Menu button inside the pause menu overlay.
+     *
+     * @return the return-to-main-menu {@link Button}
+     */
     public Button getReturnMenuButton() {
         return pauseMenuView.getReturnMenuButton();
     }
 
+    /**
+     * Resolves and caches the sprite {@link Image} for the given {@link Coin} using its polymorphic {@link Coin#getSpritePath()}.
+     *
+     * @param coin the coin whose sprite image should be retrieved
+     * @return the cached {@link Image} for the coin's sprite path
+     */
     private Image getCoinImage(Coin coin) {
         return coinImages.computeIfAbsent(coin.getSpritePath(), Image::new);
     }
 
+    /**
+     * Renders the complete game arena onto the canvas, including the background fill, optional checkerboard grid,
+     * border frame, active coin sprite, snake tail/body/corner/head sprites, and obstacle blocks.
+     *
+     * @param coin the active {@link Coin} to draw
+     * @param snake the active {@link Snake} to draw
+     * @param obstacle the active {@link Obstacle} layout to draw (may be {@code null})
+     */
     public void drawGrid(Coin coin, Snake snake, Obstacle obstacle) {
         if (gc == null || coin == null || snake == null) return;
         this.currentCoin = coin;
@@ -275,6 +405,12 @@ public class GameView {
     /**
      * Rotates and draws a sprite image centered within its target grid cell directly on the canvas
      * without allocating offscreen ImageView snapshots.
+     *
+     * @param image the sprite {@link Image} to draw
+     * @param angle rotation angle in degrees around the tile's center
+     * @param x top-left pixel x-coordinate of the target grid cell
+     * @param y top-left pixel y-coordinate of the target grid cell
+     * @param size width and height of the target grid cell in pixels
      */
     private void drawRotatedImage(Image image, double angle, double x, double y, double size) {
         gc.save();
@@ -339,6 +475,9 @@ public class GameView {
         gameWonLabel.setVisible(state == GameState.WON);
     }
 
+    /**
+     * Updates the HUD score label text with the current game mode, level progress, level coin quota, and total score.
+     */
     public void updateScoreLabel() {
         scoreLabel.setText(String.format("[%s] Level %d/%d | Coins: %d/%d | Score: %d",
                 game.getGameMode().getDisplayName(),

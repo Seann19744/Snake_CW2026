@@ -50,60 +50,62 @@ The following features, enhancements, and bug fixes have been implemented, teste
      - **Level 3 (The Labyrinth)**: Interior corridor barriers dividing the field into interconnected quadrants. Completing Level 3 triggers the victory screen (**"YOU WON!"**).
    - **Live In-Game HUD**: Displays live mode, level, coin quota, and score: e.g., `[Classic Mode] Level 2/3 | Coins: 4/10 | Score: 45`.
 
-2. **Audio Effects Implementation**:
-   - Replaced an unused string path with a functional JavaFX `AudioClip` in `GameController.java` to load `/resources/views/res/coinSound.wav`.
-   - Plays an audio sound effect every time the snake consumes a coin.
+2. **Audio Effects & `SoundManager` Service**:
+   - Replaced an unused audio path string with a dedicated `SoundManager` class (`com.comp2042.controller.SoundManager`) that loads `/resources/views/res/coinSound.wav` via JavaFX `AudioClip`.
+   - Injected `SoundManager` into `GameController` (supporting a custom `Runnable` callback for silent, deterministic unit testing) to play a sound effect every time the snake consumes a coin.
 
 3. **Bug Fix: Rainbow Coin Spawning Logic**:
-   - Resolved a bug in `GameController.newCoin()` where `ran == 1` was duplicated in the if-else branch (`if (ran == 1) ... else if (ran == 1) ...`). Because the first branch created `GoldCoin`, the second branch was unreachable dead code, making `RainbowCoin` impossible to spawn.
-   - Updated condition to `else if (ran == 2)`, successfully enabling rainbow coin spawns and speed bonuses.
+   - Resolved a bug in the original coin-spawning logic where `ran == 1` was duplicated in the if-else chain (`if (ran == 1) ... else if (ran == 1) ...`), making `RainbowCoin` unreachable dead code.
+   - Updated the condition to `RAINBOW_COIN_ROLL = 2` and encapsulated all coin roll thresholds (`POWER_UP_ROLL_BOUND = 12`, `GOLD_COIN_ROLL = 1`, `RAINBOW_COIN_ROLL = 2`, `BLUE_COIN_ROLL = 3`, `SILVER_COIN_ROLL = 4`) inside `CoinGenerator.generateCoin(...)`.
 
-4. **Bug Fix: Reverse Direction Suicide Prevention (`isValidTurn`)**:
-   - Resolved a flaw in the directional input validation method (`isValidTurn`, formerly `valKey`). Previously, pressing `DOWN` while traveling `UP` was allowed due to a self-comparison bug (`!this.key.equals(KeyCode.DOWN)`), resulting in immediate 180-degree self-collision.
-   - Updated logic so `DOWN` is rejected when moving `UP`, `UP` is rejected when moving `DOWN`, `LEFT` is rejected when moving `RIGHT`, and `RIGHT` is rejected when moving `LEFT`.
+4. **Bug Fix: Reverse Direction Suicide Prevention & 2-Slot Turn Queue (`isValidTurnFrom`)**:
+   - Resolved a flaw in directional input validation (`isValidTurn` / `isValidTurnFrom`, formerly `valKey`) where pressing `DOWN` while traveling `UP` was previously allowed due to a self-comparison bug, causing immediate 180-degree self-collision.
+   - Encapsulated opposite-direction checks in `Direction.isOpposite(Direction)` and added a 2-slot FIFO input queue (`Deque<Direction> inputQueue`, `MAX_INPUT_QUEUE_SIZE = 2`) in `GameController` so rapid perpendicular U-turns are buffered without dropping inputs or allowing 180-degree reversals.
 
-5. **Bug Fix: Leftmost Obstacle Column Generation**:
-   - Resolved an indexing issue in `Obstacle.newObstacles()` where `rnd.nextInt(x - 1) + 1` was used to generate x-coordinates. This mathematical offset restricted obstacles to `[1, x-1]`, preventing obstacles from ever spawning on the leftmost grid column (`x = 0`).
-   - Fixed to `rnd.nextInt(x)`, allowing obstacles to spawn across the full grid width while still ensuring they never overlap the snake or coin.
+5. **Bug Fix: Leftmost Obstacle Column Generation & Safe Obstacle Spawning**:
+   - Resolved an indexing issue in `Obstacle.newObstacles()` where `rnd.nextInt(x - 1) + 1` restricted obstacles to `[1, x-1]`, preventing obstacles from ever spawning on the leftmost grid column (`x = 0`).
+   - Fixed to `rnd.nextInt(x)` across the full grid width, prevented duplicate obstacle coordinates, and added a 2-tile Chebyshev safety buffer (`HEAD_SAFETY_BUFFER = 2` via `isTooCloseToHead(Cell, Cell)`) around the snake's head with a cap of `MAX_OBSTACLES = 50`.
 
-6. **Bug Fix: Fullscreen Toggle Keybindings**:
-   - Enhanced fullscreen toggle controls in `GameController.java` to support keyboards without dedicated numpads.
-   - In addition to `KeyCode.PLUS`, key codes `KeyCode.EQUALS` and `KeyCode.ADD` now trigger fullscreen.
-   - In addition to `KeyCode.MINUS`, `KeyCode.SUBTRACT` now exits fullscreen / minimizes the window.
+6. **Bug Fix: Fullscreen Toggle Keybindings & Dynamic Window Resizing**:
+   - Resolved a usability bug in the starter codebase where fullscreen was bound exclusively to `KeyCode.PLUS` and `KeyCode.MINUS`, which could not be triggered on standard keyboards without dedicated numpads.
+   - Standardized fullscreen toggling to `KeyCode.F11` (`GameView.toggleFullScreen(...)`) and disabled JavaFX's default `ESC` fullscreen exit key combination (`KeyCombination.NO_MATCH` in `ViewManager.initGameStage()`) so `ESC` exclusively toggles the pause menu even while in fullscreen.
+   - Added live scene width/height listeners routed through `GameController.handleResize(width, height)` and `GameView.fitToWindow(...)` so the board, sprites, and HUD fonts rescale proportionally whenever the window is resized or fullscreen is toggled.
 
 7. **Bug Fix: Fullscreen Visual Scaling for Snake**:
    - Fixed a rendering scaling bug in `GameView.java` where the snake's head and body segments were scaled by `fullScale` twice: `(game.getMultiplier() * fullScale) * fullScale`.
    - This caused the snake to render disproportionately large and overflow grid tiles in fullscreen mode. Removing the extra `* fullScale` restored correct 1:1 proportional scaling with the game grid.
 
-8. **Bug Fix: ESC Key Game Loop Termination and State Cleanup**:
-   - Fixed an issue where pressing `ESCAPE` returned the user to the main menu but allowed the JavaFX `Timeline` animation loop to keep running in the background. Added `animation.stop()` when `ESCAPE` is pressed.
-   - Added explicit resets for `key` and `lastKey` to `KeyCode.LEFT` in the constructor and when exiting to the main menu, preventing previous game inputs from carrying over to a new session.
+8. **Bug Fix: ESC Key Game Loop Termination, In-Game Pause Menu, and State Cleanup**:
+   - Fixed a bug in the starter codebase where pressing `ESCAPE` returned the user to the main menu but allowed the JavaFX `Timeline` animation loop to keep running in the background.
+   - Refactored `ESCAPE` to toggle the in-game pause menu overlay (`PauseMenuView`), calling `animation.stop()` and saving the pre-pause `GameState` (`READY`, `RUNNING`, `LEVEL_CLEARED`), while selecting **Main Menu** inside the pause overlay invokes `returnToMainMenu()` to halt `animation.stop()` before closing the game stage.
+   - Fixed cross-session input bleed caused by legacy `public static KeyCode key` and `lastKey` fields by replacing them with encapsulated instance state (`Direction currentDirection = Direction.LEFT` and `Deque<Direction> inputQueue`) initialized to `Direction.LEFT` and cleared in the constructor, `reset()`, and `loadLevel()`.
 
 9. **In-Game Controls & Gameplay Mechanics**:
-   - **Movement**: Arrow keys (`UP`, `DOWN`, `LEFT`, `RIGHT`) start the game and steer the snake.
-   - **Pause Menu**: Press `ESCAPE` to pause the animation loop and open the in-game pause menu.
-   - **Reset Game**: Press `TAB` to reset the snake, coin, obstacles, score, and canvas without quitting.
+   - **Movement**: Arrow keys (`UP`, `DOWN`, `LEFT`, `RIGHT`) start or resume movement from `READY` / `LEVEL_CLEARED` and steer the snake.
+   - **Pause Menu**: Press `ESCAPE` to pause the animation loop and toggle the in-game pause menu (`Resume`, `Settings`, `?` How to Play, `Main Menu`).
+   - **Grid Toggle**: Press `G` (or use Main Menu / Pause Menu Settings) to toggle the alternating checkerboard arena grid on/off.
+   - **Fullscreen Toggle**: Press `F11` to toggle fullscreen mode.
+   - **Reset Game**: Press `TAB` to reset the snake, coin, obstacles, level, score, and canvas back to Level 1 without quitting.
    - **Power-Up Coins**:
      - Regular Coin (Red): +5 points, extends snake body.
      - Gold Coin: +15 points.
-     - Rainbow Coin: +5 points, temporary speed increase.
+     - Rainbow Coin: +5 points, temporary speed boost (`+5.0` rate).
      - Blue Coin: +5 points, temporarily enables passing through borders without dying.
-     - Silver Coin: +5 points, spawns random obstacle blocks.
+     - Silver Coin: +5 points, dynamically spawns random obstacle blocks outside the head's 2-tile safety radius.
 
-10. **Architectural MVC Refactoring**:
-    - Reorganized all classes from the flat default package `com.comp2042` into distinct architectural layers: `model`, `view`, and `controller`, improving code cohesion and modularity.
+10. **Architectural MVC Refactoring & Pure-Java Model Layer (DIP)**:
+    - Reorganized all classes from the flat default package `com.comp2042` into distinct architectural layers: `model`, `view`, and `controller`.
+    - Eliminated all `javafx.*` and `java.awt.*` dependencies from `com.comp2042.model` by introducing the `SpeedController` `@FunctionalInterface` (Dependency Inversion Principle), replacing `java.awt.Point` with the immutable `Cell` record, and centralizing all `Image` and `Color` rendering assets in `GameView`.
 
-11. **Code Cleanup & Dead Code Removal**:
-    - Removed unused variables and dead methods in `GameController.java`, including `legacyScoreMultiplier`, `calculateBonusScore()`, and `unusedObstacleCount`.
-    - Removed redundant imports (`javafx.scene.media.Media`, `MediaPlayer`, `java.io.File`).
-    - Removed duplicate assignment in `Game.java` (`this.powerUp = powerUp;`).
-    - Deleted unused resource assets (`SnakeLogo.png`, `green_button04.png`, `kenvector_future.ttf`) from `src/main/resources/resources/views/res/` and merged duplicate `.button` and `.startAndQuitBtn` CSS blocks in `styling.css`.
-    - Removed remaining unused methods and fields (`MainMenuController.getxValue()`/`getyValue()`, `Snake.move(char)`, `Direction.fromChar(char)`, `Snake.getDirection()`, unused `GameSettings` accessors, unused `Game.totalCoinsEaten`, and redundant `getPoints()` overrides in `BlueCoin`, `RainbowCoin`, and `SilverCoin`).
+11. **Code Cleanup, Encapsulation & Dead Code Removal**:
+    - Removed unused variables, dead methods, and obsolete classes (`Difficulty` enum, `legacyScoreMultiplier`, `calculateBonusScore()`, `unusedObstacleCount`, `MainMenuController.getxValue()`/`getyValue()`, `Snake.move(char)`, `Direction.fromChar(char)`, `Snake.getDirection()`, unused `GameSettings` accessors, `Game.totalCoinsEaten`, and redundant `getPoints()` overrides in `BlueCoin`, `RainbowCoin`, and `SilverCoin`).
+    - Deleted unused resource assets (`SnakeLogo.png`, `green_button04.png`, `kenvector_future.ttf`) and merged duplicate `.button` and `.startAndQuitBtn` CSS blocks in `styling.css`.
+    - Deduplicated mode descriptions in `MainMenu.fxml` (single source of truth in `GameMode.getDescription()`) and shared the "HOW TO PLAY" UI builder via `PauseMenuView.populateHelpContent(VBox)` (DRY principle).
+    - Encapsulated `GameView`'s UI components as `private` fields with getters, encapsulated `Obstacle.getObstacles()` and `Snake.getBody()` as unmodifiable `List<Cell>` views, and replaced magic numbers across `Obstacle`, `CoinGenerator`, and `GameView` with descriptive named constants.
 
-12. **Code Readability & Naming Conventions**:
-    - Renamed informal identifier `snek` to standard `snake` across all classes and methods.
-    - Renamed cryptic method `valKey()` to descriptive boolean predicate `isValidTurn()`.
-    - Corrected typographical error `initalizeMainMenu()` to `initializeMainMenu()` in `ViewManager.java`.
+12. **Code Readability, Naming Conventions & Comprehensive Javadocs**:
+    - Renamed informal identifier `snek` to standard `snake`, `valKey()` to `isValidTurn()`, `incScore()` to `recordCoinEaten()`, `ateCoin()` to `resolveCoinConsumption()`, `getDead()` to `isDead()`, and `initalizeMainMenu()` to `initializeMainMenu()`.
+    - Added comprehensive class-level, constructor, constant, and method-level Javadoc documentation (`@param`, `@return`) across all 23 classes in `com.comp2042`, verified with JDK 25 `javadoc -Xdoclint:all`.
 
 13. **Design Pattern: GoF Factory Pattern (`CoinGenerator`)**:
     - Extracted coin creation out of `GameController` and `MainMenuController` into a dedicated `CoinGenerator` class (`com.comp2042.model.CoinGenerator`), ensuring consistent factory instantiation from the very first coin spawned in `MainMenuController.launchSnake()`.
@@ -223,51 +225,59 @@ The following features were considered during design and development but were no
 
 ### 4. `com.comp2042.controller.GameController`
 - Moved to package `com.comp2042.controller` and updated model and view imports.
-- **Single Responsibility & Audio Dependency Injection**: Extracted `AudioClip` loading and playback into `SoundManager`, injected via constructor chaining alongside `CoinGenerator` while keeping directional input handling and the 2-slot FIFO turn queue (`MAX_INPUT_QUEUE_SIZE = 2`) cohesive inside `GameController`.
+- **Single Responsibility & Audio Dependency Injection**: Extracted `AudioClip` loading and playback into `SoundManager`, injected via constructor chaining alongside `CoinGenerator` while keeping directional input handling and the 2-slot FIFO turn queue (`Deque<Direction> inputQueue`, `MAX_INPUT_QUEUE_SIZE = 2`) cohesive inside `GameController`.
 - **Factory Pattern Integration**: Injected `CoinGenerator` to handle coin spawning in `newCoin()` and `reset()`, removing hardcoded random coin instantiation from the controller.
-- **Polymorphic Power-Up Handling (OCP)**: Refactored `powerCoin()` to delegate directly to `coin.applyEffect(game, snake, obstacle, animation)`, completely removing fragile `getClass().equals(...)` conditionals and conforming to the Open-Closed Principle.
-- **Rainbow Coin Bug Fix**: Corrected condition in `newCoin()` from duplicate `ran == 1` to `ran == 2`, making `RainbowCoin` spawnable during gameplay.
-- **Direction Reversal Bug Fix**: In `isValidTurn()` (formerly `valKey()`), corrected the check for `KeyCode.DOWN` from `!this.key.equals(KeyCode.DOWN)` to `!this.key.equals(KeyCode.UP)`, preventing instant 180° suicide turns across all four directions.
-- **Audio Integration**: Replaced unused String variable `coinSoundPath` with a loaded `AudioClip` (`/resources/views/res/coinSound.wav`) played whenever `snake.ateCoin(coin)` is true.
-- **Fullscreen Keybindings**: Added `KeyCode.EQUALS` and `KeyCode.ADD` to fullscreen triggers, and `KeyCode.SUBTRACT` to minimize triggers.
-- **ESC Key Handling**: Added `animation.stop()` in `KeyCode.ESCAPE` to halt background loop execution when returning to the main menu.
-- **Direction State Initialization**: Explicitly set `key = KeyCode.LEFT` and `lastKey = KeyCode.LEFT` in the constructor and `reset()` method so direction states do not bleed into subsequent games.
-- **Dead Code Removal**: Removed unused fields `legacyScoreMultiplier`, `unusedObstacleCount`, unused method `calculateBonusScore()`, and unused imports (`javafx.scene.media.Media`, `MediaPlayer`, `java.io.File`).
+- **Polymorphic Power-Up Handling (OCP & DIP)**: Refactored `powerCoin()` to delegate directly to `coin.applyEffect(game, snake, obstacle, animation::setRate)` via the `SpeedController` functional interface, removing fragile `getClass().equals(...)` conditionals and conforming to the Open-Closed and Dependency Inversion Principles.
+- **Rainbow Coin Bug Fix**: Corrected the original condition in coin spawning from duplicate `ran == 1` to `ran == 2` (subsequently extracted into `CoinGenerator.generateCoin(...)` as `RAINBOW_COIN_ROLL = 2`), making `RainbowCoin` spawnable during gameplay.
+- **Direction Reversal Bug Fix**: In `isValidTurn()` (formerly `valKey()`), resolved the self-comparison bug (`!this.key.equals(KeyCode.DOWN)` when checking `DOWN`) and refactored direction validation to `isValidTurnFrom(Direction, Direction)` using `!candidateDir.isOpposite(currentDir)`, preventing instant 180° suicide turns across all four directions.
+- **Audio Integration**: Replaced the unused String variable `coinSoundPath` with functional JavaFX `AudioClip` playback (`/resources/views/res/coinSound.wav`) triggered via `soundManager.playCoinSound()` whenever `snake.resolveCoinConsumption(coin)` returns `true`.
+- **Fullscreen (`F11`) & Grid (`G`) Keybindings**: Replaced the legacy numpad-only `KeyCode.PLUS` / `KeyCode.MINUS` fullscreen triggers with `KeyCode.F11` (`gameView.toggleFullScreen(stage, obstacle, snake, coin)`) and added `KeyCode.G` to toggle the checkerboard grid via `GameSettings`.
+- **ESC Key & Pause Menu Handling**: Fixed the legacy `KeyCode.ESCAPE` bug where the `Timeline` animation continued running in the background; `KeyCode.ESCAPE` now calls `togglePauseMenu()` (halting `animation.stop()` in `GameState.PAUSED`), while `returnToMainMenu()` stops the animation before closing the game stage.
+- **Direction State Initialization**: Replaced the legacy `public static KeyCode key` and `lastKey` fields with instance field `Direction currentDirection = Direction.LEFT` and `Deque<Direction> inputQueue`, explicitly reset to `Direction.LEFT` and cleared in the constructor, `reset()`, and `loadLevel()` so direction states never bleed into subsequent games.
+- **`GameState` Lifecycle, Level Progression & Resize Handling**: Replaced boolean state flags with the `GameState` enum (`READY`, `RUNNING`, `PAUSED`, `LEVEL_CLEARED`, `WON`, `DEAD`) and `prePauseState` tracking, extracted `onTick()` and `loadLevel(int)` for 3-level progression, and added `handleResize(double, double)` for live window scaling.
+- **Dead Code Removal & Javadocs**: Removed unused fields `legacyScoreMultiplier`, `unusedObstacleCount`, unused method `calculateBonusScore()`, and unused imports (`javafx.scene.media.Media`, `MediaPlayer`, `java.io.File`), and added comprehensive Javadocs to all constructors and methods.
 
 ### 5. `com.comp2042.model.Game`
 - Moved to package `com.comp2042.model`.
-- Removed duplicate assignment statement `this.powerUp = powerUp;` in the constructor.
-- Refactored constructor signature from `Game(int x, int y, boolean powerUp, char difficulty)` to `Game(int x, int y, boolean powerUp, Difficulty difficulty)`, extracting speed and border properties safely from the enum.
+- Removed duplicate assignment statement `this.powerUp = powerUp;`, unused `Color snakeColor` field, and unused `totalCoinsEaten` counter.
+- Refactored constructor signature from `Game(int x, int y, boolean powerUp, char difficulty)` to `Game(int x, int y, boolean powerUp, GameMode gameMode)`, extracting speed, border behavior, and level coin quotas from `GameMode`.
+- Added 3-level progression tracking (`MAX_LEVEL = 3`, `currentLevel`, `levelCoinsEaten`, `recordCoinEaten()`, `isLevelCompleted()`, `advanceLevel()`, `gameWon()`, `getCoinsRequiredForCurrentLevel()`).
 - Updated `addPoints(int)` to notify `GameSettings.getInstance().updateHighScore(scorePoints)` so new high score records are immediately persisted to `highscore.txt`.
 
 ### 6. `com.comp2042.model.Obstacle`
-- Moved to package `com.comp2042.model`.
-- Fixed coordinate generation in `newObstacles()`: changed `rnd.nextInt(x - 1) + 1` to `rnd.nextInt(x)`, allowing obstacles to spawn across all columns including column 0.
+- Moved to package `com.comp2042.model` and replaced mutable `java.awt.Point` with the immutable `Cell` record (removing JavaFX `Color` dependencies).
+- Replaced magic numbers with named constants (`MAX_OBSTACLES = 50`, `HEAD_SAFETY_BUFFER = 2`, `MAX_SPAWN_ATTEMPT_MULTIPLIER = 4`).
+- Fixed coordinate generation in `newObstacles()`: changed `rnd.nextInt(x - 1) + 1` to `rnd.nextInt(x)` so obstacles can spawn on column 0, prevented duplicate obstacle coordinates, and added `isTooCloseToHead(Cell, Cell)` to enforce a 2-tile safety radius (with wrap-around) around the snake's head.
+- Added `loadLevelLayout(int)` to generate static level obstacle layouts (Level 1 Open Field, Level 2 Four Pillars, Level 3 The Labyrinth), `addObstacle(Cell)`, and `reset()`.
 - Encapsulated `getObstacles()` to return an unmodifiable view `Collections.unmodifiableList(obstacles)` (`List<Cell>`).
-- Added comprehensive Javadoc documentation explaining obstacle placement logic and collision prevention with the snake and coin.
 
 ### 7. `com.comp2042.view.GameView`
 - Moved to package `com.comp2042.view`.
-- Fixed fullscreen distortion: removed duplicate `* fullScale` in `drawHead()` and `drawBody()`, eliminating the bug where snake body parts were scaled quadratically.
-- Renamed parameter `snek` to `snake` in methods (`drawGrid`, `drawHead`, `drawBody`).
-- Centralized all snake and coin sprite `Image` assets and board/obstacle `Color` constants inside `GameView`, removing JavaFX dependencies from the `model` package.
-- Extracted in-game pause overlay UI into `PauseMenuView` (Single Responsibility Principle), eliminated `ImageView.snapshot()` allocations in favor of direct `GraphicsContext` canvas rotation (`drawRotatedImage()`), removed the redundant `drawGrid` overload, and fetched `snake.getBody()` once per frame instead of copying the list per segment.
-- Encapsulated `gridCanvas`, `gc`, `gameOverLabel`, `gameWonLabel`, `scoreLabel`, and `pauseOverlay` as `private` fields with dedicated getters, and removed the redundant `GraphicsContext gc` parameter from `drawGrid(Coin, Snake, Obstacle)`.
+- Fixed fullscreen distortion: removed duplicate `* fullScale` in `drawHead()` and `drawBody()`, eliminating quadratic scaling of snake segments.
+- Renamed parameter `snek` to `snake` in rendering methods (`drawGrid`, `drawHead`, `drawBody`).
+- Centralized all snake and coin sprite `Image` assets and named rendering/color/font/margin constants (`ARENA_COLOR`, `CHECKERBOARD_ALT_COLOR`, `BORDER_COLOR`, `OBSTACLE_COLOR`, `FONT_FAMILY`, `MIN_SCORE_FONT_SIZE`, `WINDOW_MARGIN_WIDTH`, etc.) inside `GameView`, removing all JavaFX dependencies from `com.comp2042.model`.
+- Replaced the `instanceof` chain in `getCoinImage(Coin)` with polymorphic sprite caching (`coinImages.computeIfAbsent(coin.getSpritePath(), Image::new)`).
+- Replaced the legacy 2D `turnArray` grid with stateless per-segment `Direction` comparisons (`snake.getSegmentDirection(index)` and `Direction.getCornerRotation(incoming, outgoing)`) and skipped stacked duplicate spawn/tail cells.
+- Extracted in-game pause overlay UI into `PauseMenuView` (SRP), replaced `ImageView.snapshot()` allocations with direct canvas rotation (`drawRotatedImage()`), added checkerboard grid rendering and arena border stroke, and added `updateStateOverlays(GameState)` and formatted HUD `updateScoreLabel()`.
+- Encapsulated `gridCanvas`, `gc`, `gameOverLabel`, `gameWonLabel`, `scoreLabel`, and `pauseOverlay` as `private` fields with getters, and removed the redundant `GraphicsContext gc` parameter from `drawGrid(Coin, Snake, Obstacle)`.
 
 ### 8. `com.comp2042.view.ViewManager`
 - Moved to package `com.comp2042.view`.
 - Corrected method name spelling: `initalizeMainMenu()` -> `initializeMainMenu()`.
-- Updated imports and stage initialization.
+- Configured `initGameStage()` to enable window resizing (`setResizable(true)`) and disable JavaFX's default `ESC` fullscreen exit key combination (`KeyCombination.NO_MATCH` and empty exit hint) so `ESC` toggles the pause menu consistently in both windowed and fullscreen modes.
 
 ### 9. `com.comp2042.model.Snake`
 - Moved to package `com.comp2042.model`.
-- Standardized variable naming throughout the class (`snek` -> `snake`, `ateCoin` -> `resolveCoinConsumption`).
-- Replaced raw `'U'`/`'D'`/`'L'`/`'R'` `switch` branches with a unified `move(Direction)` method, replaced `java.awt.Point` with the immutable `Cell` record, stored per-segment movement directions (`ArrayList<Direction> bodyDirs`), removed all JavaFX `ImageView` and `Color` fields, and changed `getBody()` to return a zero-copy `Collections.unmodifiableList(body)`.
+- Standardized method and variable naming (`snek` -> `snake`, `ateCoin` -> `resolveCoinConsumption`, `getDead` -> `isDead`) and removed unused `move(char)` and `getDirection()` methods.
+- Replaced raw `'U'`/`'D'`/`'L'`/`'R'` `switch` branches with a unified `move(Direction)` method, replaced `java.awt.Point` with the immutable `Cell` record, stored per-segment movement directions (`ArrayList<Direction> bodyDirs`), removed all JavaFX `ImageView` and `Color` fields, and changed `getBody()` to return an unmodifiable view `Collections.unmodifiableList(body)`.
+- Added configurable `growthRate` (`+2` segments per coin in Hardcore Mode) and `resetPosition(int, int)` to stack and preserve accumulated body segments on the spawn tail tile when advancing between levels.
+- Restructured `move(Direction)` to evaluate obstacle collisions after border wrap-around and fixed self-collision checking (`body.subList(1, body.size()).contains(head)`) to handle duplicated tail segments in Hardcore Mode and level-spawn uncoiling.
 
 ### 10. `com.comp2042.model.Coin` and Subclasses (`GoldCoin`, `SilverCoin`, `BlueCoin`, `RainbowCoin`)
 - Moved to package `com.comp2042.model`.
 - Updated constructors and method parameters from `Snake snek` to `Snake snake` and coordinates to `Cell`.
 - Implemented polymorphic `applyEffect(Game, Snake, Obstacle, SpeedController)` and `getSpritePath()` across all coin types (Open-Closed Principle & Dependency Inversion Principle), removing JavaFX `Image` and `Timeline` dependencies from the model hierarchy and eliminating the `instanceof` chain in `GameView.getCoinImage(Coin)`.
+- Removed redundant `getPoints()` overrides in `BlueCoin`, `RainbowCoin`, and `SilverCoin` so they inherit the base `5`-point value from `Coin`, while `GoldCoin` overrides `getPoints()` to return `15`.
 
 ---
 
@@ -362,21 +372,21 @@ mvn clean test
    - **Problem**: When switching to fullscreen mode using the fullscreen key, the snake head and body segments rendered at an enormous scale, overflowing beyond their grid tiles and distorting the game visual layout, while obstacles and coins rendered at standard fullscreen dimensions.
    - **Solution**: Code inspection in `GameView.drawHead()` and `GameView.drawBody()` revealed that each segment's draw dimensions were calculated as `(game.getMultiplier() * fullScale) * fullScale`. Because `gridCanvas` was already scaled by `fullScale`, multiplying by `fullScale` a second time produced quadratic enlargement ($fullScale^2$). Removing the extra `* fullScale` restored proper proportional scaling.
 
-3. **Background Game Loop Persistence on Main Menu Navigation**:
-   - **Problem**: Pressing `ESCAPE` during gameplay switched stages and displayed the main menu, but the game loop `Timeline animation` was never stopped. The game continued executing in the background, updating state, consuming CPU cycles, and creating memory leaks.
-   - **Solution**: Added `animation.stop()` inside the `KeyCode.ESCAPE` event branch in `GameController.handle()`, ensuring the animation loop is completely halted when the player exits the game session.
+3. **Background Game Loop Persistence on Pause and Main Menu Navigation**:
+   - **Problem**: Pressing `ESCAPE` during gameplay originally switched stages and displayed the main menu without stopping the `Timeline animation` loop, allowing the game to continue executing in the background, updating state, and consuming CPU cycles.
+   - **Solution**: Refactored `KeyCode.ESCAPE` in `GameController.handle()` to toggle the in-game pause menu overlay (`showPauseMenu()`), which explicitly stops the timeline (`animation.stop()`), and added `returnToMainMenu()` on the pause menu's **Main Menu** button to stop the timeline before closing the game stage.
 
 4. **Input Direction Carryover Across Sessions**:
-   - **Problem**: Static variables `key` and `lastKey` in `GameController` retained their values from the previous game session upon restarting. If a player was moving DOWN when they exited or died, starting a new game could cause the snake to instantly register DOWN instead of the default LEFT, leading to unexpected turns or collisions.
-   - **Solution**: Explicitly reset `key = KeyCode.LEFT` and `lastKey = KeyCode.LEFT` in the `GameController` constructor as well as inside the `reset()` method.
+   - **Problem**: Legacy `public static KeyCode key` and `lastKey` fields in `GameController` retained their values from the previous game session upon restarting. If a player was moving `DOWN` when they exited or died, starting a new game could cause the snake to register `DOWN` instead of the default `LEFT`, leading to unexpected turns or collisions.
+   - **Solution**: Replaced the static `KeyCode` fields with encapsulated instance state (`Direction currentDirection = Direction.LEFT` and `Deque<Direction> inputQueue`) that is explicitly reset to `Direction.LEFT` and cleared in the `GameController` constructor, `reset()`, and `loadLevel()`.
 
-5. **Premature Snake Movement on In-Game Pause Toggle (`ESCAPE` / `P`)**:
-   - **Problem**: When opening and closing the in-game pause menu using `ESCAPE` (or `P`) or clicking "Resume" before the player had initiated movement with an arrow key, the resume logic unconditionally invoked `animation.play()`. This caused the stationary snake to prematurely start moving across the board from its initial spawn position without player intent.
-   - **Solution**: Introduced an explicit `gameStarted` state boolean in `GameController`. The animation timeline is now only resumed if `gameStarted` is `true` (triggered when the player actively presses an arrow key). Reset and level advancement operations reset `gameStarted = false`, ensuring the snake remains stationary until the player initiates directional movement. Additionally consumed the `KeyEvent` (`event.consume()`) on menu toggling to prevent redundant key event propagation.
+5. **Premature Snake Movement on In-Game Pause Toggle (`ESCAPE`)**:
+   - **Problem**: When opening and closing the in-game pause menu using `ESCAPE` or clicking "Resume" before the player had initiated movement with an arrow key, the resume logic unconditionally invoked `animation.play()`. This caused the stationary snake to prematurely start moving across the board from its initial spawn position without player intent.
+   - **Solution**: Tracked the active game lifecycle state via `GameState` (`READY`, `RUNNING`, `PAUSED`, `LEVEL_CLEARED`, `WON`, `DEAD`) and `prePauseState` in `GameController` (evolving from an initial `gameStarted` guard). When `hidePauseMenu()` is called, `gameState` is restored to `prePauseState`, and `animation.play()` is only invoked if the restored state is `GameState.RUNNING`, ensuring the snake remains stationary in `READY` or `LEVEL_CLEARED` until an arrow key is pressed. Additionally consumed the `KeyEvent` (`event.consume()`) on pause menu toggling to prevent redundant key event propagation.
 
 6. **Playable Arena Visual Boundary Indistinguishability**:
    - **Problem**: In maximized/windowed fullscreen mode, the outer container margins (`gamePane`) and the playable canvas (`gridCanvas`) both shared the same background color (`#feffe4`). Because there was no visual separation, players could not identify the 20x20 grid borders, making it impossible to anticipate wall collisions in border-enabled game modes.
-   - **Solution**: Set the non-playable letterbox container (`gamePane`) background to pure white (`#ffffff`) and added a crisp perimeter border (`#b0ab88`) around the playable arena canvas in `GameView.drawGrid()`, clearly delineating the playable field from non-playable window margins.
+   - **Solution**: Set the non-playable letterbox container (`gamePane`) background to pure white (`#ffffff`) and added a crisp perimeter border (`BORDER_COLOR = Color.web("#b0ab88")`) around the playable arena canvas in `GameView.drawGrid()`, clearly delineating the playable field from non-playable window margins.
 
 7. **Opaque White Background Box on Spawned Coin Sprites**:
    - **Problem**: When rendering spawned coins (`redcoin.png`, `bluecoin.png`, `goldcoin.png`, `rainbowcoin.png`, `silvercoin.png`) on top of the newly implemented checkerboard grid pattern, an unwanted opaque white square box appeared around the circular coin sprites. Pixel analysis revealed the original image assets lacked an alpha transparency channel on their corner pixels (`A=255, R~248, G~250, B~250`), producing visible square white artifacts over darker checkered tiles.
@@ -387,36 +397,36 @@ mvn clean test
    - **Solution**: Delegated window resize events to a dedicated `handleResize(width, height)` handler in `GameController`, which supplies the authoritative, currently active `coin`, `snake`, and `obstacle` references. Additionally added `gc.clearRect(...)` to `GameView.drawGrid()` prior to redrawing, guaranteeing a clean canvas without lingering render artifacts.
 
 9. **Continued Snake Movement After Victory (`YOU WON!`)**:
-   - **Problem**: When the player collected the final coin of Level 3, the win branch in `GameController` displayed the `"YOU WON!"` overlay and returned from the tick callback without calling `animation.stop()`, while the top of the `Timeline` tick only checked `snake.getDead()`. Consequently, the snake continued moving across the board on subsequent ticks after winning, allowing it to collide with walls/obstacles (triggering `"GAME OVER"` on top of `"YOU WON!"`) or re-consume the final coin.
-   - **Solution**: Extracted the `Timeline` tick body into `onTick()`, invoked `animation.stop()` immediately inside the final level victory branch, and guarded `onTick()` with `if (snake.getDead() || game.gameWon()) { animation.stop(); return; }` so the game loop halts cleanly upon victory.
+   - **Problem**: When the player collected the final coin of Level 3, the win branch in `GameController` displayed the `"YOU WON!"` overlay and returned from the tick callback without calling `animation.stop()`, while the top of the `Timeline` tick only checked `snake.isDead()`. Consequently, the snake continued moving across the board on subsequent ticks after winning, allowing it to collide with walls/obstacles (triggering `"GAME OVER"` on top of `"YOU WON!"`) or re-consume the final coin.
+   - **Solution**: Extracted the `Timeline` tick body into `onTick()`, transitioned `gameState` to `GameState.WON`, invoked `animation.stop()` immediately inside the final level victory branch, and guarded `onTick()` with `if (game.gameWon() || gameState != GameState.RUNNING)` so the game loop halts cleanly upon victory.
 
 10. **Level Transition Failure to Pause, Snake Length Reset, and Broken Pause Resume**:
-    - **Problem**: When advancing to a new level, `GameController.loadLevel()` reset `gameStarted = false` without stopping the `Timeline` animation, causing the snake to immediately move left from the center of the new level without player input. Because `gameStarted` was `false` while the timeline was running, pausing and clicking "Resume" failed to restart movement. Furthermore, `Snake.resetPosition()` cleared the body list to a single segment, wiping out the player's accumulated snake length between levels.
+    - **Problem**: When advancing to a new level, `GameController.loadLevel()` originally reset the movement flag without stopping the `Timeline` animation, causing the snake to immediately move left from the center of the new level without player input. Because the start flag was false while the timeline was running, pausing and clicking "Resume" failed to restart movement. Furthermore, `Snake.resetPosition()` cleared the body list to a single segment, wiping out the player's accumulated snake length between levels.
     - **Solution**: Introduced the `GameState` enum (`READY`, `RUNNING`, `PAUSED`, `LEVEL_CLEARED`, `WON`, `DEAD`) in `GameController` (with `prePauseState` restoration on pause/resume) and called `animation.stop()` in `loadLevel()` with `gameState = GameState.LEVEL_CLEARED`. Updated `Snake.resetPosition()` to stack all accumulated body segments onto the initial spawn tail tile `(x / 2 + 1, y / 2)` so the snake preserves its full length and smoothly uncoils from the center spawn block as it moves in the new level.
 
 11. **`TAB` Reset Overwriting Full In-Game HUD Label**:
-    - **Problem**: Pressing `TAB` in `GameController.handle()` invoked `reset()`, which properly updated `scoreLabel` to the complete HUD format (`[Classic Mode] Level 1/3 | Coins: 0/8 | Score: 0`) via `gameView.updateScoreLabel()`, but the next statement in `handle()` immediately overwrote `gameView.scoreLabel` with the legacy `"Score: 0"` string.
-    - **Solution**: Removed the redundant `gameView.scoreLabel.setText("Score: " + game.getScorePoints())` statement from the `KeyCode.TAB` branch in `GameController.handle()`, preserving the full HUD format upon match reset.
+    - **Problem**: Pressing `TAB` in `GameController.handle()` invoked `reset()`, which properly updated `scoreLabel` to the complete HUD format (`[Classic Mode] Level 1/3 | Coins: 0/8 | Score: 0`) via `gameView.updateScoreLabel()`, but the next statement in `handle()` immediately overwrote `scoreLabel` with the legacy `"Score: 0"` string.
+    - **Solution**: Removed the redundant `scoreLabel.setText("Score: " + game.getScorePoints())` statement from the `KeyCode.TAB` branch in `GameController.handle()`, preserving the full HUD format upon match reset.
 
-12. **Stale Corner Sprites in `turnArray` Across Resets and Levels**:
-    - **Problem**: `GameView.turnArray` was allocated in a field initializer using static `MainMenuController` constants (`MainMenuController.getxValue()`, `getyValue()`) before the `Game` model existed, and was only cleared cell-by-cell when the snake's tail (`body.get(0)`) passed over a corner tile. If a player reset the match (`TAB`) or cleared a level after turning—before the tail reached the corner coordinate—the non-zero turn code remained stuck in `turnArray[x][y]`, causing bent corner sprites to render on a straight snake body whenever the snake later crossed that tile.
-    - **Solution**: Initialized `turnArray = new int[game.getWidth()][game.getHeight()]` inside the `GameView(Game)` constructor (decoupling `GameView` from `MainMenuController`) and added `resetTurnArray()`, invoking it in both `GameController.reset()` and `GameController.loadLevel()`.
+12. **Stale Corner Sprites in Legacy `turnArray` Across Resets and Levels**:
+    - **Problem**: `GameView.turnArray` was originally allocated in a field initializer using static `MainMenuController` constants before the `Game` model existed, and was only cleared cell-by-cell when the snake's tail (`body.get(0)`) passed over a corner tile. If a player reset the match (`TAB`) or cleared a level after turning—before the tail reached the corner coordinate—the non-zero turn code remained stuck in `turnArray[x][y]`, causing bent corner sprites to render on a straight snake body whenever the snake later crossed that tile.
+    - **Solution**: Initially resolved by initializing and clearing `turnArray` on reset and level advance, and subsequently refactored by completely eliminating the stateful 2D `turnArray` grid in `GameView` in favor of stateless per-segment `Direction` comparisons (`snake.getSegmentDirection(index - 1)` vs `snake.getSegmentDirection(index)` via `Direction.getCornerRotation(incoming, outgoing)`), permanently preventing stale corner artifacts across resets and levels.
 
 13. **Border Wrap-Around Bypassing Obstacle Collision Detection**:
-    - **Problem**: In `Snake.move(char dir)`, the obstacle collision check (`obstacle.getObstacles().contains(head)`) was evaluated inside the `if` branch prior to the `else if` branch that wrapped `head` across the grid boundary when `noBorder` or `ignoreBorders` was active. When the snake crossed a border, `head` temporarily held an out-of-bounds coordinate (e.g., `(-1, y)`), which never matched any in-bounds obstacle, and then wrapped onto the opposite edge (e.g., `(gx - 1, y)`) without re-checking for obstacles—allowing the snake to pass straight through border obstacles.
-    - **Solution**: Restructured `Snake.move(char dir)` to resolve boundary wrapping first and then evaluate `if (!dead && obstacle.getObstacles().contains(head))` against the final destination coordinate, reverting `head` to `prevHead` and marking `dead = true` upon collision.
+    - **Problem**: In `Snake.move(Direction dir)`, the obstacle collision check (`obstacle.getObstacles().contains(head)`) was originally evaluated inside the `if` branch prior to the `else if` branch that wrapped `head` across the grid boundary when `noBorder` or `ignoreBorders` was active. When the snake crossed a border, `head` temporarily held an out-of-bounds coordinate (e.g., `(-1, y)`), which never matched any in-bounds obstacle, and then wrapped onto the opposite edge (e.g., `(gx - 1, y)`) without re-checking for obstacles—allowing the snake to pass straight through border obstacles.
+    - **Solution**: Restructured `Snake.move(Direction dir)` to resolve boundary wrapping first and then evaluate `if (!dead && obstacle.getObstacles().contains(head))` against the final destination coordinate, reverting `head` to `prevHead` and marking `dead = true` upon collision.
 
 14. **Unfair Silver-Coin Obstacle Spawns and Duplicate Obstacle Coordinates**:
     - **Problem**: `Obstacle.newObstacles()` only rejected candidate coordinates matching `coin.getPos()`, `snake.getBody()`, or `snake.getHead()`. It did not check `obstacles.contains(p)` (allowing duplicate obstacle entries on the same tile) and did not maintain any safety distance in front of the snake's moving head, allowing obstacles to spawn 1 tile ahead of the head and cause unavoidable instant death.
-    - **Solution**: Updated `Obstacle.newObstacles()` to reject existing obstacle tiles (`obstacles.contains(p)`) and added `isTooCloseToHead(Point, Point)` to enforce a 2-tile safety buffer around `snake.getHead()` (accounting for border wrap-around distance).
+    - **Solution**: Updated `Obstacle.newObstacles()` to reject existing obstacle tiles (`obstacles.contains(p)`) and added `isTooCloseToHead(Cell, Cell)` to enforce a 2-tile safety buffer (`HEAD_SAFETY_BUFFER = 2`) around `snake.getHead()` (accounting for border wrap-around distance).
 
 15. **Dropped Fast Directional Inputs on Quick U-Turns and `ImageView.snapshot()` Render Stutter**:
     - **Problem**: `GameController` used a single boolean lock (`keyPressed = true`) to block additional key presses within the same `Timeline` tick (~118ms at speed 8.5). When a player rapidly pressed two perpendicular keys (e.g., `UP` then `RIGHT` while traveling `LEFT`) to perform a tight 1-tile U-turn, the second input arrived before `onTick()` cleared `keyPressed` and was silently dropped. Additionally, `GameView.drawHead()` and `drawBody()` invoked `ImageView.snapshot()` for every snake segment on every tick, allocating dozens of offscreen textures per frame.
-    - **Solution**: Added a 2-slot FIFO input queue (`Deque<KeyCode> inputQueue = new ArrayDeque<>(2)`) in `GameController` that validates rapid second turns against the preceding queued direction (`isValidTurnFrom()`) and dequeues one turn per tick. Replaced all `ImageView.snapshot()` calls in `GameView` with direct hardware-accelerated canvas rotation (`drawRotatedImage()` using `gc.save()`, `gc.translate()`, `gc.rotate()`, `gc.drawImage()`, `gc.restore()`).
+    - **Solution**: Added a 2-slot FIFO input queue (`Deque<Direction> inputQueue = new ArrayDeque<>(MAX_INPUT_QUEUE_SIZE)`) in `GameController` that validates rapid second turns against the preceding queued direction (`isValidTurnFrom(Direction, Direction)`) and dequeues one turn per tick. Replaced all `ImageView.snapshot()` calls in `GameView` with direct hardware-accelerated canvas rotation (`drawRotatedImage()` using `gc.save()`, `gc.translate()`, `gc.rotate()`, `gc.drawImage()`, `gc.restore()`).
 
 16. **Tail and Body Sprite Rotation Glitches on Screen-Wrap Borders and Hardcore Double Growth**:
-    - **Problem**: `GameView.drawBody()` and `Snake.getBodyDir()` inferred segment orientation by comparing neighboring segment coordinates (`next.y == point.y - 1`, etc.), falling back to `90°` (pointing right) whenever none of the three `±1` comparisons matched. When the snake wrapped across the top, bottom, or left border (where adjacent segments were 19 tiles apart across the grid), or when `+2` growth in Hardcore Mode duplicated the tail coordinate (`point.y == next.y` even during vertical movement), the tail and body rotation snapped sideways to `90°` / `270°`.
-    - **Solution**: Added a parallel `ArrayList<Integer> bodyDirs` in `Snake` to store the true movement direction (`0°`, `90°`, `180°`, `270°`) of every segment alongside `body`, and updated `GameView.drawBody()` to read tail and body angles directly from `snake.getTailDir()` and `snake.getBodyDir(index)`.
+    - **Problem**: `GameView.drawBody()` and `Snake.getBodyDir()` originally inferred segment orientation by comparing neighboring segment coordinates (`next.y == point.y - 1`, etc.), falling back to `90°` (pointing right) whenever none of the three `±1` comparisons matched. When the snake wrapped across the top, bottom, or left border (where adjacent segments were 19 tiles apart across the grid), or when `+2` growth in Hardcore Mode duplicated the tail coordinate (`point.y == next.y` even during vertical movement), the tail and body rotation snapped sideways to `90°` / `270°`.
+    - **Solution**: Added a parallel `ArrayList<Direction> bodyDirs` in `Snake` to store the true movement `Direction` of every segment alongside `body`, and updated `GameView.drawBody()` to read tail, straight body, and corner rotation angles directly from `snake.getTailDir()`, `outgoing.getBodyAngle()`, and `Direction.getCornerRotation(incoming, outgoing)`.
 
 17. **High Score File Git Tracking and Unit Test Disk Side Effects**:
     - **Problem**: Tracking the runtime `highscore.txt` save file in Git caused working tree modifications whenever a player beat their high score. Additionally, because `Game.addPoints()` called `GameSettings.getInstance().updateHighScore()`, running JUnit tests (such as `CoinTest`) before `GameSettingsTest` wrote test scores directly to the player's real `highscore.txt` file, while `resetDefaults()` set `highScoreFile = null`, making behavior dependent on test execution order.
@@ -427,5 +437,9 @@ mvn clean test
     - **Solution**: Moved `Launcher.java` to its proper root package directory `src/main/java/com/comp2042/Launcher.java` with full class and method Javadoc comments, and reordered the Javadoc block above `@FXML` on `MainMenuController.initialize()`.
 
 19. **Hardcore Mode Duplicated-Tail Self-Overlap Bug in `Snake.move()`**:
-    - **Problem**: `Snake.move()` exempted the tail cell `body.get(0)` from self-collision (`!body.get(0).equals(head)`) because `body.get(0)` is normally vacated when `resolveCoinConsumption()` calls `body.remove(0)` on the same tick. However, in Hardcore Mode (`growthRate = 2`) or during level-spawn uncoiling, the tail coordinate is duplicated at both `body.get(0)` and `body.get(1)`, meaning the cell remains occupied even after `body.remove(0)` removes index `0`. The unconditional `!body.get(0).equals(head)` check allowed the snake's head to overlap its stationary duplicated tail without dying.
-    - **Solution**: Updated the self-collision check in `Snake.move()` to `if (body.size() > 1 && body.subList(1, body.size()).contains(head)) { dead = true; }`, ensuring the tail exemption applies only when `body.get(0)` appears once in `body` and is genuinely vacating the cell on that tick.
+    - **Problem**: `Snake.move(Direction)` exempted the tail cell `body.get(0)` from self-collision (`!body.get(0).equals(head)`) because `body.get(0)` is normally vacated when `resolveCoinConsumption()` calls `body.remove(0)` on the same tick. However, in Hardcore Mode (`growthRate = 2`) or during level-spawn uncoiling, the tail coordinate is duplicated at both `body.get(0)` and `body.get(1)`, meaning the cell remains occupied even after `body.remove(0)` removes index `0`. The unconditional `!body.get(0).equals(head)` check allowed the snake's head to overlap its stationary duplicated tail without dying.
+    - **Solution**: Updated the self-collision check in `Snake.move(Direction)` to `if (body.size() > 1 && body.subList(1, body.size()).contains(head)) { dead = true; }`, ensuring the tail exemption applies only when `body.get(0)` appears once in `body` and is genuinely vacating the cell on that tick.
+
+20. **JavaFX Application Thread Race Conditions in Controller Unit Tests**:
+    - **Problem**: Executing `GameControllerTest` methods on JUnit's background worker thread while manipulating JavaFX `Timeline`, `Canvas`, `Scene`, and `Label` nodes could trigger intermittent thread-affinity issues or non-deterministic animation status reads across different machines.
+    - **Solution**: Implemented `FxThreadExtension` (`InvocationInterceptor`) in `JavaFXTestBase` to marshal every `@BeforeEach` and `@Test` invocation in JavaFX test subclasses onto the JavaFX Application Thread via `Platform.runLater(...)` and a `CountDownLatch`, guaranteeing thread-safe, deterministic test execution.

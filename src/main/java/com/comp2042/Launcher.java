@@ -8,6 +8,12 @@ package com.comp2042;
 public class Launcher {
 
     /**
+     * Constructs the launcher utility instance.
+     */
+    public Launcher() {
+    }
+
+    /**
      * Launches the Snake JavaFX application.
      *
      * @param args command-line arguments

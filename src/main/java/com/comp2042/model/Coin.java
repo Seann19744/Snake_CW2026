@@ -2,9 +2,23 @@ package com.comp2042.model;
 
 import java.util.Random;
 
+/**
+ * Base collectible coin model representing a standard red coin worth 5 points.
+ * Spawns on a random grid cell that does not overlap the snake's head, body, or any obstacle.
+ * Subclasses override {@link #getPoints()}, {@link #getSpritePath()}, and {@link #applyEffect}
+ * to provide polymorphic power-up behavior (Open-Closed Principle).
+ */
 public class Coin {
     private final Cell pos;
 
+    /**
+     * Constructs a {@code Coin} at a random unoccupied cell within an {@code x}-by-{@code y} grid.
+     *
+     * @param x the grid width in cells
+     * @param y the grid height in cells
+     * @param snake the active snake (to avoid spawning on its head or body)
+     * @param obstacle the active obstacle layout (to avoid spawning on obstacles)
+     */
     public Coin(int x, int y, Snake snake, Obstacle obstacle) {
         Random rnd = new Random();
         Cell candidate;
@@ -16,10 +30,20 @@ public class Coin {
         this.pos = candidate;
     }
 
+    /**
+     * Returns the immutable grid cell coordinate where this coin is located.
+     *
+     * @return the coin's {@link Cell} position
+     */
     public Cell getPos() {
         return pos;
     }
 
+    /**
+     * Returns the point value awarded when this coin is consumed.
+     *
+     * @return point value of the coin (5 for standard coins)
+     */
     public int getPoints() {
         return 5;
     }

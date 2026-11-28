@@ -22,26 +22,52 @@ public class GameSettings {
     private Path highScoreFile = DEFAULT_HIGH_SCORE_FILE;
     private boolean persistenceEnabled = true;
 
+    /**
+     * Constructs the singleton {@code GameSettings} instance and loads any persisted high score from disk.
+     */
     private GameSettings() {
         loadHighScore();
     }
 
+    /**
+     * Returns the global singleton {@code GameSettings} instance.
+     *
+     * @return the singleton {@code GameSettings} instance
+     */
     public static GameSettings getInstance() {
         return INSTANCE;
     }
 
+    /**
+     * Returns whether the alternating checkerboard grid pattern is enabled on the arena canvas.
+     *
+     * @return {@code true} if the checkerboard grid is enabled, {@code false} otherwise
+     */
     public boolean isGridEnabled() {
         return gridEnabled;
     }
 
+    /**
+     * Enables or disables the alternating checkerboard grid pattern.
+     *
+     * @param gridEnabled {@code true} to display the checkerboard grid, {@code false} for a solid arena floor
+     */
     public void setGridEnabled(boolean gridEnabled) {
         this.gridEnabled = gridEnabled;
     }
 
+    /**
+     * Toggles the checkerboard grid pattern setting between enabled and disabled.
+     */
     public void toggleGrid() {
         this.gridEnabled = !this.gridEnabled;
     }
 
+    /**
+     * Returns the highest score recorded across game sessions.
+     *
+     * @return the current best score
+     */
     public int getHighScore() {
         return highScore;
     }
@@ -95,6 +121,9 @@ public class GameSettings {
         }
     }
 
+    /**
+     * Writes the current in-memory high score to the configured {@code highScoreFile}.
+     */
     private void saveHighScore() {
         if (highScoreFile == null) {
             return;
