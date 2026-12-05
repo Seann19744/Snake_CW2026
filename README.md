@@ -39,10 +39,10 @@ mvn javafx:run
 The following features, enhancements, and bug fixes have been implemented, tested, and verified to be working properly:
 
 1. **Game Modes and Playable Levels System (UI, Logic, & Map Layouts)**:
-   - Replaced basic difficulty levels and the legacy main menu dropdown with a dedicated **Select Difficulty Screen** (`difficultyOverlay` in `MainMenu.fxml` & `MainMenuController.java`) triggered upon clicking **Start**, displaying each mode button on the left alongside a natural-English rule summary on the right:
-     - **Classic Mode**: Standard speed (8.5), fatal outer borders, standard growth (+1 segment per coin), coins to clear levels: 8 -> 10 -> 12 (30 coins total to win).
+   - Replaced basic difficulty levels and the legacy main menu dropdown with a dedicated **Select Difficulty Screen** (`difficultyOverlay` in `MainMenu.fxml` & `MainMenuController.java`) triggered upon clicking **Start**, displaying each mode button on the left alongside summary of the game mode on the right:
      - **Quick Mode**: Standard speed (8.5), border wrap-around enabled (`noBorder = true`), 2 fewer coins per level: 6 -> 8 -> 10 (24 coins total to win).
-     - **Hardcore Mode**: High speed (13.0), fatal borders, +2 coins per level: 10 -> 12 -> 14 (36 coins total to win), and **double snake growth (+2 segments per coin eaten)**.
+     - **Classic Mode**: Standard speed (8.5), border wrap-around disabled, coins to clear levels: 8 -> 10 -> 12 (30 coins total to win).
+     - **Hardcore Mode**: High speed (13.0), border wrap-around disabled, +2 coins per level: 10 -> 12 -> 14 (36 coins total to win), and **double snake growth (+2 segments per coin eaten)**.
    - **Automatic In-Game Level Progression**:
      - Replaced the legacy 398-coin endless requirement with structured level advancement based on the exact count of coins eaten, decoupling victory from random score luck.
      - **Level 1 (The Open Field)**: Clean 20x20 open grid.
@@ -50,41 +50,11 @@ The following features, enhancements, and bug fixes have been implemented, teste
      - **Level 3 (The Labyrinth)**: Interior corridor barriers dividing the field into interconnected quadrants. Completing Level 3 triggers the victory screen (**"YOU WON!"**).
    - **Live In-Game HUD**: Displays live mode, level, coin quota, and score: e.g., `[Classic Mode] Level 2/3 | Coins: 4/10 | Score: 45`.
 
-2. **Audio Effects & `SoundManager` Service**:
-   - Replaced an unused audio path string with a dedicated `SoundManager` class (`com.comp2042.controller.SoundManager`) that loads `/resources/views/res/coinSound.wav` via JavaFX `AudioClip`.
-   - Injected `SoundManager` into `GameController` (supporting a custom `Runnable` callback for silent, deterministic unit testing) to play a sound effect every time the snake consumes a coin.
-
-3. **Bug Fix: Rainbow Coin Spawning Logic**:
-   - Resolved a bug in the original coin-spawning logic where `ran == 1` was duplicated in the if-else chain (`if (ran == 1) ... else if (ran == 1) ...`), making `RainbowCoin` unreachable dead code.
-   - Updated the condition to `RAINBOW_COIN_ROLL = 2` and encapsulated all coin roll thresholds (`POWER_UP_ROLL_BOUND = 12`, `GOLD_COIN_ROLL = 1`, `RAINBOW_COIN_ROLL = 2`, `BLUE_COIN_ROLL = 3`, `SILVER_COIN_ROLL = 4`) inside `CoinGenerator.generateCoin(...)`.
-
-4. **Bug Fix: Reverse Direction Suicide Prevention & 2-Slot Turn Queue (`isValidTurnFrom`)**:
-   - Resolved a flaw in directional input validation (`isValidTurn` / `isValidTurnFrom`, formerly `valKey`) where pressing `DOWN` while traveling `UP` was previously allowed due to a self-comparison bug, causing immediate 180-degree self-collision.
-   - Encapsulated opposite-direction checks in `Direction.isOpposite(Direction)` and added a 2-slot FIFO input queue (`Deque<Direction> inputQueue`, `MAX_INPUT_QUEUE_SIZE = 2`) in `GameController` so rapid perpendicular U-turns are buffered without dropping inputs or allowing 180-degree reversals.
-
-5. **Bug Fix: Leftmost Obstacle Column Generation & Safe Obstacle Spawning**:
-   - Resolved an indexing issue in `Obstacle.newObstacles()` where `rnd.nextInt(x - 1) + 1` restricted obstacles to `[1, x-1]`, preventing obstacles from ever spawning on the leftmost grid column (`x = 0`).
-   - Fixed to `rnd.nextInt(x)` across the full grid width, prevented duplicate obstacle coordinates, and added a 2-tile Chebyshev safety buffer (`HEAD_SAFETY_BUFFER = 2` via `isTooCloseToHead(Cell, Cell)`) around the snake's head with a cap of `MAX_OBSTACLES = 50`.
-
-6. **Bug Fix: Fullscreen Toggle Keybindings & Dynamic Window Resizing**:
-   - Resolved a usability bug in the starter codebase where fullscreen was bound exclusively to `KeyCode.PLUS` and `KeyCode.MINUS`, which could not be triggered on standard keyboards without dedicated numpads.
-   - Standardized fullscreen toggling to `KeyCode.F11` (`GameView.toggleFullScreen(...)`) and disabled JavaFX's default `ESC` fullscreen exit key combination (`KeyCombination.NO_MATCH` in `ViewManager.initGameStage()`) so `ESC` exclusively toggles the pause menu even while in fullscreen.
-   - Added live scene width/height listeners routed through `GameController.handleResize(width, height)` and `GameView.fitToWindow(...)` so the board, sprites, and HUD fonts rescale proportionally whenever the window is resized or fullscreen is toggled.
-
-7. **Bug Fix: Fullscreen Visual Scaling for Snake**:
-   - Fixed a rendering scaling bug in `GameView.java` where the snake's head and body segments were scaled by `fullScale` twice: `(game.getMultiplier() * fullScale) * fullScale`.
-   - This caused the snake to render disproportionately large and overflow grid tiles in fullscreen mode. Removing the extra `* fullScale` restored correct 1:1 proportional scaling with the game grid.
-
-8. **Bug Fix: ESC Key Game Loop Termination, In-Game Pause Menu, and State Cleanup**:
-   - Fixed a bug in the starter codebase where pressing `ESCAPE` returned the user to the main menu but allowed the JavaFX `Timeline` animation loop to keep running in the background.
-   - Refactored `ESCAPE` to toggle the in-game pause menu overlay (`PauseMenuView`), calling `animation.stop()` and saving the pre-pause `GameState` (`READY`, `RUNNING`, `LEVEL_CLEARED`), while selecting **Main Menu** inside the pause overlay invokes `returnToMainMenu()` to halt `animation.stop()` before closing the game stage.
-   - Fixed cross-session input bleed caused by legacy `public static KeyCode key` and `lastKey` fields by replacing them with encapsulated instance state (`Direction currentDirection = Direction.LEFT` and `Deque<Direction> inputQueue`) initialized to `Direction.LEFT` and cleared in the constructor, `reset()`, and `loadLevel()`.
-
-9. **In-Game Controls & Gameplay Mechanics**:
-   - **Movement**: Arrow keys (`UP`, `DOWN`, `LEFT`, `RIGHT`) start or resume movement from `READY` / `LEVEL_CLEARED` and steer the snake.
+2. **In-Game Controls & Gameplay Mechanics**:
+   - **Movement**: Arrow keys (`UP`, `DOWN`, `LEFT`, `RIGHT`) start or resume movement from `READY` / `LEVEL_CLEARED` and steer the snake via a 2-slot FIFO input queue.
    - **Pause Menu**: Press `ESCAPE` to pause the animation loop and toggle the in-game pause menu (`Resume`, `Settings`, `?` How to Play, `Main Menu`).
    - **Grid Toggle**: Press `G` (or use Main Menu / Pause Menu Settings) to toggle the alternating checkerboard arena grid on/off.
-   - **Fullscreen Toggle**: Press `F11` to toggle fullscreen mode.
+   - **Fullscreen Toggle**: Press `F11` to toggle fullscreen mode; the arena and HUD rescale dynamically on resize or fullscreen toggle.
    - **Reset Game**: Press `TAB` to reset the snake, coin, obstacles, level, score, and canvas back to Level 1 without quitting.
    - **Power-Up Coins**:
      - Regular Coin (Red): +5 points, extends snake body.
@@ -93,34 +63,23 @@ The following features, enhancements, and bug fixes have been implemented, teste
      - Blue Coin: +5 points, temporarily enables passing through borders without dying.
      - Silver Coin: +5 points, dynamically spawns random obstacle blocks outside the head's 2-tile safety radius.
 
-10. **Architectural MVC Refactoring & Pure-Java Model Layer (DIP)**:
-    - Reorganized all classes from the flat default package `com.comp2042` into distinct architectural layers: `model`, `view`, and `controller`.
-    - Eliminated all `javafx.*` and `java.awt.*` dependencies from `com.comp2042.model` by introducing the `SpeedController` `@FunctionalInterface` (Dependency Inversion Principle), replacing `java.awt.Point` with the immutable `Cell` record, and centralizing all `Image` and `Color` rendering assets in `GameView`.
+3. **Audio Effects & `SoundManager` Service**:
+   - Replaced the unused legacy audio path string (`coinSoundPath`) with `SoundManager` (`com.comp2042.controller.SoundManager`), loading `/resources/views/res/coinSound.wav` via JavaFX `AudioClip` and supporting `Runnable` injection for deterministic testing.
 
-11. **Code Cleanup, Encapsulation & Dead Code Removal**:
-    - Removed unused variables, dead methods, and obsolete classes (`Difficulty` enum, `legacyScoreMultiplier`, `calculateBonusScore()`, `unusedObstacleCount`, `MainMenuController.getxValue()`/`getyValue()`, `Snake.move(char)`, `Direction.fromChar(char)`, `Snake.getDirection()`, unused `GameSettings` accessors, `Game.totalCoinsEaten`, and redundant `getPoints()` overrides in `BlueCoin`, `RainbowCoin`, and `SilverCoin`).
-    - Deleted unused resource assets (`SnakeLogo.png`, `green_button04.png`, `kenvector_future.ttf`) and merged duplicate `.button` and `.startAndQuitBtn` CSS blocks in `styling.css`.
-    - Deduplicated mode descriptions in `MainMenu.fxml` (single source of truth in `GameMode.getDescription()`) and shared the "HOW TO PLAY" UI builder via `PauseMenuView.populateHelpContent(VBox)` (DRY principle).
-    - Encapsulated `GameView`'s UI components as `private` fields with getters, encapsulated `Obstacle.getObstacles()` and `Snake.getBody()` as unmodifiable `List<Cell>` views, and replaced magic numbers across `Obstacle`, `CoinGenerator`, and `GameView` with descriptive named constants.
+4. **Persistent Best Score Tracking & Pixel Art Main Menu Display**:
+   - Added persistent high score tracking in `GameSettings` (`highscore.txt`), saving new records in `Game.addPoints(int)` and displaying a top-centered `.pixel-badge` (`BEST SCORE: <score>`) on the Main Menu.
 
-12. **Code Readability, Naming Conventions & Comprehensive Javadocs**:
-    - Renamed informal identifier `snek` to standard `snake`, `valKey()` to `isValidTurn()`, `incScore()` to `recordCoinEaten()`, `ateCoin()` to `resolveCoinConsumption()`, `getDead()` to `isDead()`, and `initalizeMainMenu()` to `initializeMainMenu()`.
-    - Added comprehensive class-level, constructor, constant, and method-level Javadoc documentation (`@param`, `@return`) across all 23 classes in `com.comp2042`, verified with JDK 25 `javadoc -Xdoclint:all`.
+5. **Core Bug Fixes & Input/Display Improvements** *(see **Unexpected Problems Encountered and Solutions** below for root-cause logs)*:
+   - **Rainbow Coin Spawning**: Fixed duplicate `ran == 1` check in coin spawning (`RAINBOW_COIN_ROLL = 2`), making `RainbowCoin` reachable.
+   - **Reverse Direction & Turn Buffering**: Fixed the `DOWN` self-comparison reversal bug (`isValidTurnFrom`) via `Direction.isOpposite()` and added a 2-slot FIFO `inputQueue` (`MAX_INPUT_QUEUE_SIZE = 2`) for rapid U-turns.
+   - **Obstacle Spawning**: Fixed `rnd.nextInt(x - 1) + 1` so obstacles can spawn on column `x = 0`, prevented duplicates, and enforced `HEAD_SAFETY_BUFFER = 2` with `MAX_OBSTACLES = 50`.
+   - **Fullscreen & Scaling**: Replaced numpad-only `PLUS`/`MINUS` with `F11`, disabled JavaFX's default `ESC` fullscreen exit (`KeyCombination.NO_MATCH`), and removed the duplicate `* fullScale` causing quadratic snake distortion.
+   - **Pause Loop & Session State**: Fixed `ESC` leaving the `Timeline` running in the background and replaced `public static KeyCode key` / `lastKey` with encapsulated `GameState` and `Direction` state reset on start, `reset()`, and `loadLevel()`.
 
-13. **Design Pattern: GoF Factory Pattern (`CoinGenerator`)**:
-    - Extracted coin creation out of `GameController` and `MainMenuController` into a dedicated `CoinGenerator` class (`com.comp2042.model.CoinGenerator`), ensuring consistent factory instantiation from the very first coin spawned in `MainMenuController.launchSnake()`.
-    - Encapsulates probability distributions and board condition checks (e.g., ensuring `SilverCoin` only spawns when the board has no obstacles).
-    - Enables dependency injection of `Random` for deterministic unit testing.
-
-14. **SOLID Refactoring: Polymorphic Power-Up Effects & Sprite Resolution (Open-Closed Principle)**:
-    - Replaced the hardcoded class-type checking ladder (`if (coin.getClass().equals(RainbowCoin.class)) ...`) in `GameController.powerCoin()` with a polymorphic `applyEffect(Game, Snake, Obstacle, SpeedController)` method across the `Coin` hierarchy.
-    - Replaced the `instanceof` chain in `GameView.getCoinImage(Coin)` with a polymorphic `getSpritePath()` method on `Coin` and its subclasses, paired with an image cache (`Map<String, Image>`) in `GameView`.
-    - Each coin subclass encapsulates its own effect and sprite path (`RainbowCoin` adds speed bonus, `BlueCoin` enables border-crossing, `SilverCoin` spawns obstacles, `GoldCoin` adds 15 points).
-    - New coin types can now be introduced without modifying existing controller or view logic, fully conforming to the Open-Closed Principle (OCP) and Single Responsibility Principle (SRP).
-
-15. **Persistent Best Score Tracking & Pixel Art Main Menu Display**:
-    - Added persistent high score tracking in `GameSettings` (`highscore.txt` in the project root directory), automatically saving new high score records whenever points are earned (`Game.addPoints(int)`) and reloading them on application startup.
-    - Displays a top-centered retro `.pixel-badge` banner (`BEST SCORE: <score>`) with a pixel gold coin icon on the Main Menu that automatically refreshes when returning from a game session.
+6. **Architecture, Design Patterns & Code Quality** *(detailed in **New Java Classes**, **Modified Java Classes**, and **Package Reorganisation**)*:
+   - **Pure-Java MVC & DIP**: Split `com.comp2042` into `model`, `view`, and `controller`, removing all `javafx.*` and `java.awt.*` imports from `model` via `SpeedController` (DIP), immutable `Cell` record, and centralized rendering assets in `GameView`.
+   - **Design Patterns & SOLID**: Applied **Simple Factory** (`CoinGenerator`), **Singleton** (`GameSettings`), **Open-Closed Principle** (polymorphic `Coin.applyEffect(...)` and `getSpritePath()`), **SRP** (`PauseMenuView`, `SoundManager`), and **DRY** (`GameMode.getDescription()`, `PauseMenuView.populateHelpContent(VBox)`).
+   - **Dead Code & Asset Cleanup**: Removed `Difficulty` enum, `legacyScoreMultiplier`, `calculateBonusScore()`, `unusedObstacleCount`, `MainMenuController.getxValue()`/`getyValue()`, `Snake.move(char)`, `Direction.fromChar(char)`, `Snake.getDirection()`, unused `GameSettings` accessors, `Game.totalCoinsEaten`, redundant coin `getPoints()` overrides, unused assets (`SnakeLogo.png`, `green_button04.png`, `kenvector_future.ttf`), and duplicate `.button`/`.startAndQuitBtn` CSS rules; added `javadoc -Xdoclint:all` documentation across all 23 classes.
 
 ---
 
@@ -154,8 +113,8 @@ The following features were considered during design and development but were no
 
 ### 2. `com.comp2042.model.CoinGenerator`
 - **Location**: `src/main/java/com/comp2042/model/CoinGenerator.java`
-- **Purpose**: Implements the GoF Factory Pattern for generating `Coin` instances and subclasses.
-- **Justification**: Decouples coin generation from controller classes. Encapsulates probability-based power-up selection and board condition validation. Supports constructor dependency injection with `java.util.Random`, enabling deterministic unit testing.
+- **Purpose**: Implements the Simple Factory Pattern for generating `Coin` instances and subclasses.
+- **Justification**: Decouples coin generation from controller classes. Encapsulates probability-based power-up selection (`POWER_UP_ROLL_BOUND`, `GOLD_COIN_ROLL`, `RAINBOW_COIN_ROLL`, `BLUE_COIN_ROLL`, `SILVER_COIN_ROLL`) and board condition validation. Supports constructor dependency injection with `java.util.Random`, enabling deterministic unit testing.
 
 ### 3. `com.comp2042.model.GameMode`
 - **Location**: `src/main/java/com/comp2042/model/GameMode.java`
@@ -206,60 +165,33 @@ The following features were considered during design and development but were no
 - Fixed method invocation typo: updated `viewManager.initalizeMainMenu()` to `viewManager.initializeMainMenu()`.
 
 ### 2. `com.comp2042.controller.MainMenuController`
-- Moved to package `com.comp2042.controller`.
-- Replaced the main menu `ComboBox` dropdown with a dedicated **Select Difficulty** overlay (`difficultyOverlay`) opened via `handleStart()`.
-- Added handlers (`handleQuickMode()`, `handleClassicMode()`, `handleHardcoreMode()`, `handleCloseDifficulty()`) and dynamic description labels (`lbl_quickDesc`, `lbl_classicDesc`, `lbl_hardcoreDesc`) populated exclusively from `GameMode.getDescription()` (removing duplicate hardcoded description attributes from `MainMenu.fxml`).
-- Added top-right `?` help button handlers (`handleOpenHelp()`, `handleCloseHelp()`) controlling the **How to Play** overlay (`helpOverlay`), with `helpContentBox` populated dynamically via `PauseMenuView.populateHelpContent(helpContentBox)`.
-- Added `handleQuit()` handler for the main menu **Quit** button to cleanly close the stage and exit the JavaFX application via `Platform.exit()`.
-- Added `drawPixelArtBackground()` on `menuBgCanvas` to render a retro 25x25 checkerboard tile grid (`#feffe4` / `#f1efd2`), double-layered pixel arcade border with corner rivets, and decorative pixel-art snake and coin sprites.
-- Added `lbl_highScore` binding and `updateHighScoreLabel()` (with a `showingProperty()` stage listener) to display the persistent best score at the top of the Main Menu.
-- Refactored `startGame(GameMode)` and `launchSnake(Stage, GameMode)` to launch the game directly with the selected `GameMode` and instantiate the initial coin via `new CoinGenerator().generateCoin(...)`.
-- Replaced hardcoded char constant `DIFFICULTY = 'N'` with dynamic selection.
+- Moved to package `com.comp2042.controller` and replaced hardcoded `DIFFICULTY = 'N'` with dynamic `GameMode` selection (`startGame(GameMode)`, `launchSnake(Stage, GameMode)` using `CoinGenerator`).
+- Replaced the `<ComboBox>` dropdown with `difficultyOverlay` handlers (`handleStart()`, `handleQuickMode()`, `handleClassicMode()`, `handleHardcoreMode()`, `handleCloseDifficulty()`) and labels populated from `GameMode.getDescription()`.
+- Added `?` help handlers (`handleOpenHelp()`, `handleCloseHelp()`) delegating to `PauseMenuView.populateHelpContent(helpContentBox)`, `handleQuit()` (`Platform.exit()`), `drawPixelArtBackground()`, and `updateHighScoreLabel()` (`lbl_highScore` + `showingProperty()` listener).
 
 ### 3. `src/main/resources/resources/views/MainMenu.fxml` & `styling.css`
-- Updated `fx:controller` attribute to match the new package path: `com.comp2042.controller.MainMenuController`.
-- Replaced the `<ComboBox>` dropdown with a structured `<StackPane fx:id="difficultyOverlay">` screen containing left-aligned `startAndQuitBtn` mode buttons (`Quick`, `Classic`, `Hardcore`) paired with right-aligned wrapped English description labels in `HBox` rows, plus a `Back` navigation button.
-- Added a top-right `?` button (`btn_help`) and `<StackPane fx:id="helpOverlay">` explaining all keyboard controls (`Arrow Keys`, `ESC`, `G`, `F11`, `TAB`) and coin power-up effects with embedded `16x16` pixel coin sprite icons.
-- Added a harmonized **Quit** button (`btn_quit`) styled with `startAndQuitBtn` and aligned below **Start** and **Settings**.
-- Redesigned the menu theme in `MainMenu.fxml` and `styling.css` with a background `<Canvas fx:id="menuBgCanvas">`, retro 8-bit bordered dialog cards (`.pixel-card`), cartridge-style slot containers (`.pixel-slot`), top-centered high score badge (`.pixel-badge` with `lbl_highScore`), shaded pixel headers (`.pixel-header`), harmonized `130x40` buttons, golden hover highlights (`#ffe66d`), and tactile 8-bit button press offsets.
+- Updated `fx:controller` to `com.comp2042.controller.MainMenuController` and replaced `<ComboBox>` with `difficultyOverlay`, top-right `?` help overlay (`helpOverlay`), and `btn_quit`.
+- Redesigned the menu theme with `menuBgCanvas`, `.pixel-card`, `.pixel-slot`, `.pixel-badge`, `.pixel-header`, unified `startAndQuitBtn` rules, and golden hover highlights (`#ffe66d`).
 
 ### 4. `com.comp2042.controller.GameController`
-- Moved to package `com.comp2042.controller` and updated model and view imports.
-- **Single Responsibility & Audio Dependency Injection**: Extracted `AudioClip` loading and playback into `SoundManager`, injected via constructor chaining alongside `CoinGenerator` while keeping directional input handling and the 2-slot FIFO turn queue (`Deque<Direction> inputQueue`, `MAX_INPUT_QUEUE_SIZE = 2`) cohesive inside `GameController`.
-- **Factory Pattern Integration**: Injected `CoinGenerator` to handle coin spawning in `newCoin()` and `reset()`, removing hardcoded random coin instantiation from the controller.
-- **Polymorphic Power-Up Handling (OCP & DIP)**: Refactored `powerCoin()` to delegate directly to `coin.applyEffect(game, snake, obstacle, animation::setRate)` via the `SpeedController` functional interface, removing fragile `getClass().equals(...)` conditionals and conforming to the Open-Closed and Dependency Inversion Principles.
-- **Rainbow Coin Bug Fix**: Corrected the original condition in coin spawning from duplicate `ran == 1` to `ran == 2` (subsequently extracted into `CoinGenerator.generateCoin(...)` as `RAINBOW_COIN_ROLL = 2`), making `RainbowCoin` spawnable during gameplay.
-- **Direction Reversal Bug Fix**: In `isValidTurn()` (formerly `valKey()`), resolved the self-comparison bug (`!this.key.equals(KeyCode.DOWN)` when checking `DOWN`) and refactored direction validation to `isValidTurnFrom(Direction, Direction)` using `!candidateDir.isOpposite(currentDir)`, preventing instant 180° suicide turns across all four directions.
-- **Audio Integration**: Replaced the unused String variable `coinSoundPath` with functional JavaFX `AudioClip` playback (`/resources/views/res/coinSound.wav`) triggered via `soundManager.playCoinSound()` whenever `snake.resolveCoinConsumption(coin)` returns `true`.
-- **Fullscreen (`F11`) & Grid (`G`) Keybindings**: Replaced the legacy numpad-only `KeyCode.PLUS` / `KeyCode.MINUS` fullscreen triggers with `KeyCode.F11` (`gameView.toggleFullScreen(stage, obstacle, snake, coin)`) and added `KeyCode.G` to toggle the checkerboard grid via `GameSettings`.
-- **ESC Key & Pause Menu Handling**: Fixed the legacy `KeyCode.ESCAPE` bug where the `Timeline` animation continued running in the background; `KeyCode.ESCAPE` now calls `togglePauseMenu()` (halting `animation.stop()` in `GameState.PAUSED`), while `returnToMainMenu()` stops the animation before closing the game stage.
-- **Direction State Initialization**: Replaced the legacy `public static KeyCode key` and `lastKey` fields with instance field `Direction currentDirection = Direction.LEFT` and `Deque<Direction> inputQueue`, explicitly reset to `Direction.LEFT` and cleared in the constructor, `reset()`, and `loadLevel()` so direction states never bleed into subsequent games.
-- **`GameState` Lifecycle, Level Progression & Resize Handling**: Replaced boolean state flags with the `GameState` enum (`READY`, `RUNNING`, `PAUSED`, `LEVEL_CLEARED`, `WON`, `DEAD`) and `prePauseState` tracking, extracted `onTick()` and `loadLevel(int)` for 3-level progression, and added `handleResize(double, double)` for live window scaling.
-- **Dead Code Removal & Javadocs**: Removed unused fields `legacyScoreMultiplier`, `unusedObstacleCount`, unused method `calculateBonusScore()`, and unused imports (`javafx.scene.media.Media`, `MediaPlayer`, `java.io.File`), and added comprehensive Javadocs to all constructors and methods.
+- Moved to `com.comp2042.controller`; injected `CoinGenerator` and `SoundManager` (replacing unused `coinSoundPath`) and removed dead members (`legacyScoreMultiplier`, `unusedObstacleCount`, `calculateBonusScore()`, unused `Media`/`MediaPlayer`/`File` imports).
+- Fixed legacy bugs: `ran == 1` duplicate check (moved to `CoinGenerator`), `valKey()` -> `isValidTurn()` / `isValidTurnFrom()` opposite-direction check with 2-slot FIFO `inputQueue`, `KeyCode.PLUS`/`MINUS` -> `F11` + `G` grid shortcut, and `ESCAPE` leaving `Timeline` running (now pauses via `PauseMenuView` / stops on `returnToMainMenu()`).
+- Replaced `public static KeyCode key`, `lastKey`, and boolean flags with encapsulated `Direction currentDirection = Direction.LEFT`, `GameState` (`READY`, `RUNNING`, `PAUSED`, `LEVEL_CLEARED`, `WON`, `DEAD`), and `prePauseState`.
+- Delegated `powerCoin()` polymorphically via `coin.applyEffect(..., animation::setRate)` (`SpeedController`), extracted `onTick()` and `loadLevel(int)`, and added `handleResize(double, double)`.
 
 ### 5. `com.comp2042.model.Game`
-- Moved to package `com.comp2042.model`.
-- Removed duplicate assignment statement `this.powerUp = powerUp;`, unused `Color snakeColor` field, and unused `totalCoinsEaten` counter.
-- Refactored constructor signature from `Game(int x, int y, boolean powerUp, char difficulty)` to `Game(int x, int y, boolean powerUp, GameMode gameMode)`, extracting speed, border behavior, and level coin quotas from `GameMode`.
-- Added 3-level progression tracking (`MAX_LEVEL = 3`, `currentLevel`, `levelCoinsEaten`, `recordCoinEaten()`, `isLevelCompleted()`, `advanceLevel()`, `gameWon()`, `getCoinsRequiredForCurrentLevel()`).
-- Updated `addPoints(int)` to notify `GameSettings.getInstance().updateHighScore(scorePoints)` so new high score records are immediately persisted to `highscore.txt`.
+- Moved to `com.comp2042.model`; removed duplicate `this.powerUp = powerUp;`, unused `Color snakeColor`, and `totalCoinsEaten`.
+- Refactored constructor to `Game(int x, int y, boolean powerUp, GameMode gameMode)` and added 3-level progression (`MAX_LEVEL = 3`, `currentLevel`, `levelCoinsEaten`, `recordCoinEaten()`, `isLevelCompleted()`, `advanceLevel()`, `gameWon()`, `getCoinsRequiredForCurrentLevel()`).
+- Updated `addPoints(int)` to persist new records via `GameSettings.getInstance().updateHighScore(scorePoints)`.
 
 ### 6. `com.comp2042.model.Obstacle`
-- Moved to package `com.comp2042.model` and replaced mutable `java.awt.Point` with the immutable `Cell` record (removing JavaFX `Color` dependencies).
-- Replaced magic numbers with named constants (`MAX_OBSTACLES = 50`, `HEAD_SAFETY_BUFFER = 2`, `MAX_SPAWN_ATTEMPT_MULTIPLIER = 4`).
-- Fixed coordinate generation in `newObstacles()`: changed `rnd.nextInt(x - 1) + 1` to `rnd.nextInt(x)` so obstacles can spawn on column 0, prevented duplicate obstacle coordinates, and added `isTooCloseToHead(Cell, Cell)` to enforce a 2-tile safety radius (with wrap-around) around the snake's head.
-- Added `loadLevelLayout(int)` to generate static level obstacle layouts (Level 1 Open Field, Level 2 Four Pillars, Level 3 The Labyrinth), `addObstacle(Cell)`, and `reset()`.
-- Encapsulated `getObstacles()` to return an unmodifiable view `Collections.unmodifiableList(obstacles)` (`List<Cell>`).
+- Moved to `com.comp2042.model`; replaced `java.awt.Point` and JavaFX `Color` with immutable `Cell`, named constants (`MAX_OBSTACLES = 50`, `HEAD_SAFETY_BUFFER = 2`, `MAX_SPAWN_ATTEMPT_MULTIPLIER = 4`), and unmodifiable `getObstacles()`.
+- Fixed `newObstacles()` (`rnd.nextInt(x - 1) + 1` -> `rnd.nextInt(x)`), prevented duplicates, added `isTooCloseToHead(Cell, Cell)`, `loadLevelLayout(int)` (Levels 1–3), `addObstacle(Cell)`, and `reset()`.
 
 ### 7. `com.comp2042.view.GameView`
-- Moved to package `com.comp2042.view`.
-- Fixed fullscreen distortion: removed duplicate `* fullScale` in `drawHead()` and `drawBody()`, eliminating quadratic scaling of snake segments.
-- Renamed parameter `snek` to `snake` in rendering methods (`drawGrid`, `drawHead`, `drawBody`).
-- Centralized all snake and coin sprite `Image` assets and named rendering/color/font/margin constants (`ARENA_COLOR`, `CHECKERBOARD_ALT_COLOR`, `BORDER_COLOR`, `OBSTACLE_COLOR`, `FONT_FAMILY`, `MIN_SCORE_FONT_SIZE`, `WINDOW_MARGIN_WIDTH`, etc.) inside `GameView`, removing all JavaFX dependencies from `com.comp2042.model`.
-- Replaced the `instanceof` chain in `getCoinImage(Coin)` with polymorphic sprite caching (`coinImages.computeIfAbsent(coin.getSpritePath(), Image::new)`).
-- Replaced the legacy 2D `turnArray` grid with stateless per-segment `Direction` comparisons (`snake.getSegmentDirection(index)` and `Direction.getCornerRotation(incoming, outgoing)`) and skipped stacked duplicate spawn/tail cells.
-- Extracted in-game pause overlay UI into `PauseMenuView` (SRP), replaced `ImageView.snapshot()` allocations with direct canvas rotation (`drawRotatedImage()`), added checkerboard grid rendering and arena border stroke, and added `updateStateOverlays(GameState)` and formatted HUD `updateScoreLabel()`.
-- Encapsulated `gridCanvas`, `gc`, `gameOverLabel`, `gameWonLabel`, `scoreLabel`, and `pauseOverlay` as `private` fields with getters, and removed the redundant `GraphicsContext gc` parameter from `drawGrid(Coin, Snake, Obstacle)`.
+- Moved to `com.comp2042.view`; fixed fullscreen quadratic distortion (removed duplicate `* fullScale` in `drawHead()` / `drawBody()`) and renamed `snek` -> `snake`.
+- Centralized sprites and rendering constants (`ARENA_COLOR`, `CHECKERBOARD_ALT_COLOR`, `BORDER_COLOR`, `OBSTACLE_COLOR`, `FONT_FAMILY`, margins); replaced `instanceof` in `getCoinImage(Coin)` with cached `coin.getSpritePath()`.
+- Replaced legacy 2D `turnArray` and `ImageView.snapshot()` allocations with `Direction`-based corner computation and `drawRotatedImage()`, extracted `PauseMenuView`, encapsulated UI fields as `private`, and added `updateStateOverlays(GameState)` and `updateScoreLabel()`.
 
 ### 8. `com.comp2042.view.ViewManager`
 - Moved to package `com.comp2042.view`.
@@ -297,7 +229,7 @@ src/main/java/com/comp2042/
 │   ├── BlueCoin.java                   (Border pass power-up coin)
 │   ├── Cell.java                       (Immutable 2D grid coordinate record)
 │   ├── Coin.java                       (Base coin entity)
-│   ├── CoinGenerator.java              (GoF Factory Pattern for coin instantiation)
+│   ├── CoinGenerator.java              (Simple Factory Pattern for coin instantiation)
 │   ├── Direction.java                  (Cardinal direction enum with deltas & angles)
 │   ├── Game.java                       (Game state, score, speed, grid boundaries)
 │   ├── GameMode.java                   (Game modes: Quick, Classic, Hardcore)
@@ -351,7 +283,7 @@ mvn clean test
 | `CellTest` | Model | 2 | **PASS (2/2)** | Immutable coordinate equality, hash codes, delta & `Direction` translations |
 | `DirectionTest` | Model | 3 | **PASS (3/3)** | Grid deltas (`dx`, `dy`), head/body rotation angles, 180° `isOpposite()`, 8 corner turn rotations |
 | `CoinTest` | Model | 10 | **PASS (10/10)** | Point values, polymorphic `getSpritePath()`, and `applyEffect()` via `SpeedController` for `Coin`, `GoldCoin`, `RainbowCoin`, `BlueCoin`, `SilverCoin` |
-| `CoinGeneratorTest` | Model | 7 | **PASS (7/7)** | Deterministic Factory Pattern tests using injected `Random` double, obstacle condition checks for `SilverCoin` |
+| `CoinGeneratorTest` | Model | 7 | **PASS (7/7)** | Deterministic Simple Factory tests using injected `Random` double, obstacle condition checks for `SilverCoin` |
 | `GameModeTest` | Model | 4 | **PASS (4/4)** | Speed, border wrap-around, level coin quotas, growth rates, and English descriptions for `QUICK`, `CLASSIC`, `HARDCORE` |
 | `GameSettingsTest` | Model | 8 | **PASS (8/8)** | Singleton identity, grid toggle state, high score threshold updates, `@TempDir` disk persistence, and corrupt/negative `highscore.txt` fallback to `0` |
 | `GameTest` | Model | 4 | **PASS (4/4)** | Initialization, grid size multiplier, point scoring & high score integration, 3-level progression & victory condition |

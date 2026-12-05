@@ -8,13 +8,13 @@ package com.comp2042.model;
 public enum GameMode {
     /** Standard speed with wrap-around screen edges, +1 growth per coin, and 6/8/10 coins per level. */
     QUICK("Quick Mode", 8.5, true, 6, 8, 10, 1,
-            "Travel at standard speed and pass safely through screen edges. Every coin adds 1 body segment (6, 8, and 10 coins per level)."),
+            "Snake can travel through borders not obstacles and lesser coins needed per level."),
     /** Standard speed with fatal arena walls, +1 growth per coin, and 8/10/12 coins per level. */
     CLASSIC("Classic Mode", 8.5, false, 8, 10, 12, 1,
-            "Travel at standard speed within solid, deadly walls. Every coin adds 1 body segment (8, 10, and 12 coins per level)."),
+            "Normal mode where snake can't travel through borders and standard amount of coins needed per level"),
     /** High speed with fatal arena walls, +2 growth per coin, and 10/12/14 coins per level. */
     HARDCORE("Hardcore Mode", 13.0, false, 10, 12, 14, 2,
-            "Race at high speed within solid, deadly walls. Every coin adds 2 body segments (10, 12, and 14 coins per level).");
+            "Faster speed, snake grows faster and more coins needed per level.");
 
     private final String displayName;
     private final double speed;

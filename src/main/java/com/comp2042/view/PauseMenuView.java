@@ -179,7 +179,7 @@ public class PauseMenuView {
         controlsHeader.setStyle("-fx-font-family: 'SF Pixelate'; -fx-font-size: 13px; -fx-text-fill: #2d572c; -fx-underline: true;");
         controlsSection.getChildren().addAll(
                 controlsHeader,
-                createHelpLabel("• Arrow Keys: Start moving and steer the snake"),
+                createHelpLabel("• Arrow Keys: Movement keys to move the snake around"),
                 createHelpLabel("• ESC: Pause the game and open the pause menu"),
                 createHelpLabel("• G: Toggle grid on/off  |  F11: Fullscreen  |  TAB: Restart")
         );
